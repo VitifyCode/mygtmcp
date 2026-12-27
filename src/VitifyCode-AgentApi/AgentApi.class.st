@@ -104,7 +104,15 @@ AgentApi >> referencesTo: aClassName [
 
 { #category : 'changing and running' }
 AgentApi >> runExample: aSelector in: aClassName [
-	^ AgentResult notImplemented: #runExample:in:
+	"Run one gtExample and answer pass, fail (with the line, expected and actual) or error (with the line and the error). A fail or an error is an error answer, and so is a class, a selector or a method that is not an example."
+	| class example |
+	class := self privateBehaviorNamed: aClassName.
+	class ifNil: [ ^ AgentResult error: 'unknown class: ', aClassName asString ].
+	(class includesSelector: aSelector asSymbol)
+		ifFalse: [ ^ AgentResult error: 'unknown example: ', class name, '>>', aSelector ].
+	example := (class >> aSelector asSymbol) gtExample.
+	example ifNil: [ ^ AgentResult error: 'not an example: ', class name, '>>', aSelector ].
+	^ (AgentRunOutcome of: example) asAgentResult
 ]
 
 { #category : 'changing and running' }
