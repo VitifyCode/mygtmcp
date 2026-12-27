@@ -30,6 +30,43 @@ AgentErrorSummaryExamples >> countsRemovedFrames [
 ]
 
 { #category : 'examples' }
+AgentErrorSummaryExamples >> erroringExampleSaysWhatWasRaised [
+	"An example that raises reads as one line: which example, which error"
+	<gtExample>
+	| summary |
+	summary := AgentErrorSummary fromExampleResult: (self scratchResults detect: [ :each | each isError ]).
+	self assert: summary causeLine equals: 'AgentFixtureScratchExamples>>erroringExample raised ZeroDivide'.
+	self assert: summary errorClassName equals: 'ZeroDivide'.
+	self assert: summary expected isNil.
+	^ summary
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> exampleResultKeepsTheExampleFrame [
+	"The stack of a red example is still read after the run: its own frame is the first of ours, the assertion machinery is counted"
+	<gtExample>
+	| summary |
+	summary := self summaryOfRedExample.
+	self assert: summary frames first equals: 'AgentFixtureScratchExamples>>redExample'.
+	self assert: summary systemFrameCount >= 2.
+	^ summary
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> failedAssertionHasExpectedAndActual [
+	"A red example reads as one line of cause: what was expected, what came"
+	<gtExample>
+	| summary |
+	summary := self summaryOfRedExample.
+	self assert: summary errorClassName equals: 'AssertionFailure'.
+	self assert: summary expected equals: '3'.
+	self assert: summary actual equals: '2'.
+	self assert: summary causeLine equals: 'AgentFixtureScratchExamples>>redExample failed: expected 3, got 2'.
+	self assert: summary causeLine lines size equals: 1.
+	^ summary
+]
+
+{ #category : 'examples' }
 AgentErrorSummaryExamples >> fixtureFramesAreProjectFramesWithoutIceberg [
 	"The definition of a project frame reads the method's package only, so it answers the same whether or not the repository is registered with Iceberg"
 	<gtExample>
@@ -48,14 +85,14 @@ AgentErrorSummaryExamples >> fixtureFramesAreProjectFramesWithoutIceberg [
 ]
 
 { #category : 'examples' }
-AgentErrorSummaryExamples >> fromExampleResultIsAShell [
+AgentErrorSummaryExamples >> greenExampleIsNotAnError [
+	"A green result has a cause line too, and nothing else"
 	<gtExample>
-	| results summary |
-	results := AgentFixture withScratchExamplesDo: [ :aClass |
-		aClass gtExamples collect: [ :each | each run ] ].
-	summary := AgentErrorSummary fromExampleResult: (results detect: [ :each | each isFailure ]).
-	self assert: summary class equals: AgentErrorSummary.
-	self assert: (summary asAgentText includesSubstring: 'not implemented').
+	| summary |
+	summary := AgentErrorSummary fromExampleResult: (self scratchResults detect: [ :each | each isSuccess ]).
+	self assert: summary causeLine equals: 'AgentFixtureScratchExamples>>greenExample passed'.
+	self assert: summary errorClassName equals: ''.
+	self assert: summary frames isEmpty.
 	^ summary
 ]
 
@@ -91,6 +128,20 @@ AgentErrorSummaryExamples >> keepsOnlyProjectFrames [
 		(each includesSubstring: 'doesNotUnderstand') or: [ each includesSubstring: 'Collection' ] ]).
 	self assert: summary systemFrameCount >= 4.
 	^ summary
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> namesTheExample [
+	"The summary names the example as Class>>selector, also after its class was removed"
+	<gtExample>
+	| results names |
+	results := self scratchResults.
+	names := (results collect: [ :each | (AgentErrorSummary fromExampleResult: each) exampleName ]) asArray sort.
+	self assert: names equals: #(
+		'AgentFixtureScratchExamples>>erroringExample'
+		'AgentFixtureScratchExamples>>greenExample'
+		'AgentFixtureScratchExamples>>redExample').
+	^ names
 ]
 
 { #category : 'examples' }
@@ -133,6 +184,13 @@ AgentErrorSummaryExamples >> saysWhereSelectorExistsElsewhere [
 	^ summary
 ]
 
+{ #category : 'fixtures' }
+AgentErrorSummaryExamples >> scratchResults [
+	"The results of the fixture's three scratch examples: one green, one red, one erroring"
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		aClass gtExamples collect: [ :each | each run ] ]
+]
+
 { #category : 'examples' }
 AgentErrorSummaryExamples >> suggestsCloseSelectorsOnReceiverClass [
 	"totalAera for totalArea: the right selector is the first suggestion"
@@ -172,6 +230,11 @@ AgentErrorSummaryExamples >> summaryOfNotAShape [
 	^ [ AgentFixtureCanvas new add: 3; totalArea ]
 		on: Error
 		do: [ :error | AgentErrorSummary fromException: error ]
+]
+
+{ #category : 'fixtures' }
+AgentErrorSummaryExamples >> summaryOfRedExample [
+	^ AgentErrorSummary fromExampleResult: (self scratchResults detect: [ :each | each isFailure ])
 ]
 
 { #category : 'fixtures' }
