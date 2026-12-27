@@ -1,0 +1,63 @@
+"
+What an agent gets back when it sends a script to `AgentScriptEvaluator`, the logic behind the MCP `evaluate` tool: the script's last value as an `AgentResult`.
+
+Every script here goes through `evaluate:with:`, which puts a time limit and a net around the call: an evaluator that lets a loop, a `Halt` or a `Warning` through must make its example fail, not stop the image that runs the examples.
+"
+Class {
+	#name : 'AgentScriptEvaluatorExamples',
+	#superclass : 'Object',
+	#category : 'VitifyCode-AgentApi-Examples',
+	#package : 'VitifyCode-AgentApi-Examples'
+}
+
+{ #category : 'private' }
+AgentScriptEvaluatorExamples >> evaluate: aString with: anEvaluator [
+	"The evaluator's answer, or nil when the script got out of it: by looping past ten seconds, or by a Halt or a Warning nobody handled"
+	^ [ [ anEvaluator evaluate: aString ]
+		on: Halt , Warning
+		do: [ :exception | exception return: nil ] ]
+			valueWithin: 10 seconds
+			onTimeout: [ nil ]
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> evaluatesExpression [
+	"The printString of the script's last value comes back as text, as the evaluate tool always did"
+	<gtExample>
+	| result |
+	result := self evaluate: '3 + 4' with: AgentScriptEvaluator new.
+	self assert: result class equals: AgentResult.
+	self assert: result isError not.
+	self assert: result text equals: '7'.
+	self assert: (self evaluate: '| a | a := 3. a * 2. ''last''' with: AgentScriptEvaluator new) text equals: '''last'''.
+	^ result
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> resultIsCapped [
+	"A long printString is cut at maxLength and says how much is missing; nothing is ever longer than an AgentResult may be"
+	<gtExample>
+	| result huge |
+	result := self evaluate: 'String new: 500 withAll: $x' with: (AgentScriptEvaluator new maxLength: 100).
+	self assert: result isError not.
+	self assert: (result text beginsWith: '''xxx').
+	self assert: result text size < 200.
+	self assert: (result text includesSubstring: 'truncated, 402 more chars').
+	huge := self evaluate: 'String new: 20000 withAll: $x' with: (AgentScriptEvaluator new maxLength: 50000).
+	self assert: huge text size <= AgentResult maxTextSize.
+	self assert: huge truncated.
+	^ result
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> scriptCanUseAgentApi [
+	"A script whose last value is an AgentResult gets that result back as it is, not its printString: what AgentApi answers is what the agent reads"
+	<gtExample>
+	| result direct |
+	result := self evaluate: 'AgentApi new implementorsOf: #area' with: AgentScriptEvaluator new.
+	direct := AgentApi new implementorsOf: #area.
+	self assert: result class equals: AgentResult.
+	self assert: result text equals: direct text.
+	self assert: result isError equals: direct isError.
+	^ result
+]
