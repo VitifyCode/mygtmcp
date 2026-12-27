@@ -70,6 +70,36 @@ AgentScriptEvaluatorExamples >> evaluatesExpression [
 ]
 
 { #category : 'examples' }
+AgentScriptEvaluatorExamples >> guideExampleScriptRuns [
+	"The example script of the guide, the text between its first pair of code fences, is a script the evaluator answers without an error"
+	<gtExample>
+	| guide start script result |
+	guide := AgentScriptEvaluator agentGuide.
+	start := (guide findString: '```smalltalk') + '```smalltalk' size.
+	script := guide copyFrom: start to: (guide findString: '```' startingAt: start) - 1.
+	result := self evaluate: script with: (AgentScriptEvaluator new timeout: 5 seconds).
+	self assert: result class equals: AgentResult.
+	self assert: result isError not.
+	self assert: (result text includesSubstring: 'area').
+	^ result
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> guideListsEverySelector [
+	"The guide for agents has one line for each public selector of AgentApi and for no other, so a new selector cannot ship without its line"
+	<gtExample>
+	| guide selectors lines |
+	guide := AgentScriptEvaluator agentGuide.
+	selectors := AgentApi selectors reject: [ :each | each beginsWith: 'private' ].
+	lines := guide lines select: [ :each | each beginsWith: '- `api ' ].
+	selectors do: [ :each |
+		self assert: (lines count: [ :line | line includesSubstring: '(`' , each , '`)' ]) equals: 1 ].
+	self assert: lines size equals: selectors size.
+	self assert: (guide includesSubstring: 'cannot be stopped').
+	^ guide
+]
+
+{ #category : 'examples' }
 AgentScriptEvaluatorExamples >> haltAnswersSummary [
 	"A Halt, a Warning and an exception that is not an Error stop the script and come back as errors naming their class. A Notification that is only information does not stop it"
 	<gtExample>
