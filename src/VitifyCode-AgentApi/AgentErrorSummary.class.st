@@ -6,7 +6,7 @@ Turns an exception or a failed example into a short text an agent can act on: wh
 - `frames` says where in our code: the project frames the error went through, innermost first, `maxFrames` at most. System frames are counted (`systemFrameCount`, `removedFrameCount`), not shown. `AgentErrorFrameFilter` reads the stack and defines what a project frame is.
 - For a message not understood, `closeSelectors` and `implementorsElsewhere` say what to look at: the selectors the receiver does understand that are close to `missingSelector`, and the classes that implement it (`AgentErrorSelectorHints`).
 - `AgentErrorSummary fromExampleResult: aResult` takes the result of `anExample run`. `exampleName` names the example, `causeLine` says in one line why it is red (`expected` and `actual` for a failed `assert:equals:`), and the rest is read from the exception the result kept.
-- `asAgentText` is still the contract shell.
+- `asAgentText` is what the agent reads, eleven lines at most: the cause line of an example, the error class and message, the receiver, the frames, how many frames are not shown, then the suggestions. Nothing of the moment is in it (no address, hash, time or process), so the same error gives the same text; a receiver whose own printString changes from run to run is the one exception.
 "
 Class {
 	#name : 'AgentErrorSummary',
@@ -62,7 +62,26 @@ AgentErrorSummary >> actual [
 
 { #category : 'converting' }
 AgentErrorSummary >> asAgentText [
-	^ (AgentResult notImplemented: #asAgentText) text
+	"The summary as text for an agent, eleven lines at most: the cause line of an example, the error class and message, the receiver, our frames, how many frames are not shown, then what to look at. The same error gives the same text."
+	| lines |
+	lines := OrderedCollection new.
+	self causeLine ifNotNil: [ :line | lines add: line ].
+	errorClassName isEmpty ifTrue: [ ^ String lf join: lines ].
+	outcome = #error ifFalse: [
+		lines add: (messageText isEmpty
+			ifTrue: [ errorClassName ]
+			ifFalse: [ errorClassName , ': ' , messageText ]) ].
+	receiverText isEmpty ifFalse: [ lines add: 'receiver: ' , receiverText ].
+	frames isEmpty
+		ifTrue: [ lines add: 'frames: none in our code' ]
+		ifFalse: [
+			lines add: 'frames, innermost first:'.
+			frames do: [ :each | lines add: '  ' , each ] ].
+	removedFrameCount > 0 ifTrue: [ lines add: self notShownLine ].
+	closeSelectors isEmpty ifFalse: [ lines add: 'did you mean: ' , (', ' join: closeSelectors) ].
+	implementorsElsewhere isEmpty ifFalse: [
+		lines add: '#' , missingSelector , ' is implemented in: ' , (', ' join: implementorsElsewhere) ].
+	^ String lf join: lines
 ]
 
 { #category : 'accessing' }
@@ -138,6 +157,15 @@ AgentErrorSummary >> messageText [
 AgentErrorSummary >> missingSelector [
 	"For a message not understood: the selector sent. Nil for other errors."
 	^ missingSelector
+]
+
+{ #category : 'private' }
+AgentErrorSummary >> notShownLine [
+	| ours |
+	ours := removedFrameCount - systemFrameCount.
+	^ 'not shown: ' , systemFrameCount printString , ' system frames' , (ours > 0
+		ifTrue: [ ', ' , ours printString , ' more of ours' ]
+		ifFalse: [ '' ])
 ]
 
 { #category : 'private' }
