@@ -26,6 +26,27 @@ AgentScriptEvaluatorExamples >> blockingCallLimitIsDocumented [
 ]
 
 { #category : 'private' }
+AgentScriptEvaluatorExamples >> debuggersAndWindows [
+	"How many debug sessions and windows the image holds. Garbage only makes it smaller, so one that opened shows as a larger number"
+	^ DebugSession allInstances size + BlSpace allInstances size
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> deprecationDoesNotStopTheScript [
+	"Calling deprecated code is not a failure, also in an image set to raise a warning for it"
+	<gtExample>
+	| setting result |
+	setting := Deprecation raiseWarning.
+	result := [ Deprecation raiseWarning: true.
+		self evaluate: 'self deprecated: ''the old way''. #afterDeprecation' with: (AgentScriptEvaluator new timeout: 2 seconds) ]
+			ensure: [ Deprecation raiseWarning: setting ].
+	self assert: result class equals: AgentResult.
+	self assert: result isError not.
+	self assert: result text equals: '#afterDeprecation'.
+	^ result
+]
+
+{ #category : 'private' }
 AgentScriptEvaluatorExamples >> evaluate: aString with: anEvaluator [
 	"The evaluator's answer, or nil when the script got out of it: by looping past ten seconds, or by a Halt or a Warning nobody handled"
 	^ [ [ anEvaluator evaluate: aString ]
@@ -124,6 +145,44 @@ AgentScriptEvaluatorExamples >> nextScriptRunsAfterTimeout [
 ]
 
 { #category : 'examples' }
+AgentScriptEvaluatorExamples >> noDebuggerOpensOnError [
+	"What opens a debugger when nobody handles it (an Error, a Halt, a Warning, a failed assertion) is answered as an error, quickly, and no debug session or window is left behind"
+	<gtExample>
+	| before evaluator results |
+	before := self debuggersAndWindows.
+	evaluator := AgentScriptEvaluator new timeout: 2 seconds.
+	results := #('1 / 0' 'self halt' 'Halt now' 'Warning signal: ''careful''' 'nil zork' 'self assert: false' 'self error: ''boom''') collect: [ :each |
+		| result millis |
+		millis := Time millisecondsToRun: [ result := self evaluate: each with: evaluator ].
+		self assert: result class equals: AgentResult.
+		self assert: result isError.
+		self assert: (result text includesSubstring: 'Timeout') not.
+		self assert: millis < 1500.
+		result ].
+	self assert: self debuggersAndWindows <= before.
+	^ results
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> noDialogOnCompileError [
+	"A script that does not compile, or names a variable or a class that does not exist, is answered as an error at once: nothing asks to correct it or to declare the name"
+	<gtExample>
+	| before evaluator results |
+	before := self debuggersAndWindows.
+	evaluator := AgentScriptEvaluator new timeout: 2 seconds.
+	results := #('1 + ' 'zork bar' 'AgentFixtureThatIsNotThere new' '#(1 2' '| a | a := := 3' 'self foo: ]') collect: [ :each |
+		| result millis |
+		millis := Time millisecondsToRun: [ result := self evaluate: each with: evaluator ].
+		self assert: result class equals: AgentResult.
+		self assert: result isError.
+		self assert: (result text includesSubstring: 'line 1').
+		self assert: millis < 1500.
+		result ].
+	self assert: self debuggersAndWindows <= before.
+	^ results
+]
+
+{ #category : 'examples' }
 AgentScriptEvaluatorExamples >> resultIsCapped [
 	"A long printString is cut at maxLength and says how much is missing; nothing is ever longer than an AgentResult may be"
 	<gtExample>
@@ -217,4 +276,23 @@ AgentScriptEvaluatorExamples >> timeoutIsReportedAsError [
 	self assert: (result text includesSubstring: '250 ms').
 	self assert: (result text includesSubstring: 'stopped').
 	^ result
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> uiRequestAnswersError [
+	"A script that asks the user something has nobody to answer it: that is an error saying what was asked, not a nil the script goes on with. Telling the user something is not a question, and the script goes on"
+	<gtExample>
+	| evaluator request confirm |
+	evaluator := AgentScriptEvaluator new timeout: 2 seconds.
+	request := self evaluate: 'UIManager default request: ''name?''' with: evaluator.
+	self assert: request class equals: AgentResult.
+	self assert: request isError.
+	self assert: (request text includesSubstring: 'user input').
+	self assert: (request text includesSubstring: 'name?').
+	confirm := self evaluate: '(self confirm: ''sure?'') ifTrue: [ #yes ] ifFalse: [ #no ]' with: evaluator.
+	self assert: confirm class equals: AgentResult.
+	self assert: confirm isError.
+	self assert: (confirm text includesSubstring: 'sure?').
+	self assert: (self evaluate: 'UIManager default inform: ''hello''. #afterInform' with: evaluator) text equals: '#afterInform'.
+	^ request
 ]
