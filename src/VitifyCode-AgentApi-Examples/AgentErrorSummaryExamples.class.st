@@ -94,6 +94,17 @@ AgentErrorSummaryExamples >> keepsOnlyProjectFrames [
 ]
 
 { #category : 'examples' }
+AgentErrorSummaryExamples >> otherErrorsHaveNoSelectorSuggestion [
+	"Selector suggestions are for doesNotUnderstand: only"
+	<gtExample>
+	| summary |
+	summary := self summaryOfZeroDivideInFixture.
+	self assert: summary closeSelectors isEmpty.
+	self assert: summary implementorsElsewhere isEmpty.
+	^ summary
+]
+
+{ #category : 'examples' }
 AgentErrorSummaryExamples >> receiverPrintStringIsCapped [
 	"A receiver with a long printString is cut to one short line, so it cannot flood the answer"
 	<gtExample>
@@ -109,6 +120,32 @@ AgentErrorSummaryExamples >> receiverPrintStringIsCapped [
 ]
 
 { #category : 'examples' }
+AgentErrorSummaryExamples >> saysWhereSelectorExistsElsewhere [
+	"totalArea sent to a report, which has nothing like it: the summary names the class that implements it, ours first"
+	<gtExample>
+	| summary |
+	summary := [ AgentFixtureReport new perform: #totalArea ]
+		on: MessageNotUnderstood
+		do: [ :error | AgentErrorSummary fromException: error ].
+	self assert: summary implementorsElsewhere first equals: 'AgentFixtureCanvas'.
+	self assert: summary implementorsElsewhere size <= 3.
+	self assert: (summary closeSelectors includes: 'totalArea') not.
+	^ summary
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> suggestsCloseSelectorsOnReceiverClass [
+	"totalAera for totalArea: the right selector is the first suggestion"
+	<gtExample>
+	| summary |
+	summary := self summaryOfMisspeltSelector.
+	self assert: summary errorClassName equals: 'MessageNotUnderstood'.
+	self assert: summary closeSelectors first equals: 'totalArea'.
+	self assert: summary closeSelectors size <= 3.
+	^ summary
+]
+
+{ #category : 'examples' }
 AgentErrorSummaryExamples >> summaryHasErrorClassAndMessage [
 	"Built from a caught exception, with no debugger and no UI: the class of the error, its message, its receiver"
 	<gtExample>
@@ -119,6 +156,14 @@ AgentErrorSummaryExamples >> summaryHasErrorClassAndMessage [
 	self assert: (summary messageText includesSubstring: '#area').
 	self assert: summary receiverText equals: '3'.
 	^ summary
+]
+
+{ #category : 'fixtures' }
+AgentErrorSummaryExamples >> summaryOfMisspeltSelector [
+	"totalAera sent to a canvas, which understands totalArea. Sent with perform: so that this class loads without a warning about an unknown selector."
+	^ [ AgentFixtureCanvas new perform: #totalAera ]
+		on: MessageNotUnderstood
+		do: [ :error | AgentErrorSummary fromException: error ]
 ]
 
 { #category : 'fixtures' }
