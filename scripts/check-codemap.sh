@@ -18,8 +18,8 @@ set -uo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 UPDATE=no
 [ "${1:-}" = "--update" ] && UPDATE=yes
-: "${GT_AGENT:?Set GT_AGENT to the path of agent/gt-agent.sh in VitifyCode-CI}"
-: "${GT_BASE:?Set GT_BASE to a base image for gt-agent.sh}"
+[ -n "${GT_AGENT:-}" ] || { echo "check-codemap: set GT_AGENT to the path of agent/gt-agent.sh in VitifyCode-CI" >&2; exit 2; }
+[ -n "${GT_BASE:-}" ] || { echo "check-codemap: set GT_BASE to a base image for gt-agent.sh" >&2; exit 2; }
 [ -x "$GT_AGENT" ] || { echo "check-codemap: no executable at $GT_AGENT" >&2; exit 2; }
 
 # Every package of the repo: the folders of src/ that hold a package.st, sorted.
