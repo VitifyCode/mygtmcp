@@ -22,7 +22,19 @@ AgentApi >> classSummaryOf: aClassName [
 
 { #category : 'changing and running' }
 AgentApi >> compile: aSourceString in: aClassName category: aCategoryName [
-	^ AgentResult notImplemented: #compile:in:category:
+	"Compile a method into a class ('Name class' for the class side) and say whether it is new or replaced one. A nil or empty category keeps the method's protocol. A syntax error or an undeclared variable is the answer, with its line, and nothing is installed. The first compile takes the baseline of diffSinceBaseline if none was taken."
+	| class known category |
+	class := self privateBehaviorNamed: aClassName.
+	class ifNil: [ ^ AgentResult error: 'unknown class: ', aClassName asString ].
+	AgentChangeBaseline current.
+	known := class selectors.
+	category := (aCategoryName isNil or: [ aCategoryName isEmpty ]) ifFalse: [ aCategoryName asString ].
+	^ [ | selector |
+		selector := class compile: aSourceString asString classified: category.
+		AgentResult text: ((known includes: selector) ifTrue: [ 'replaced ' ] ifFalse: [ 'compiled ' ]),
+			class name, '>>', selector, ' (', (class >> selector) protocolName, ')' ]
+		on: Error, OCUndeclaredVariableWarning
+		do: [ :problem | problem return: (self privateCompileProblem: problem in: class source: aSourceString asString) ]
 ]
 
 { #category : 'looking up' }
@@ -32,7 +44,11 @@ AgentApi >> contextFor: aClassName depth: anInteger [
 
 { #category : 'changing and running' }
 AgentApi >> diffSinceBaseline [
-	^ AgentResult notImplemented: #diffSinceBaseline
+	"List the methods added, changed and removed, and the classes added and removed, since the baseline, sorted, counts first. The baseline is the shared AgentChangeBaseline: a snapshot of the image's methods taken by `AgentChangeBaseline reset` when a run starts or, failing that, just before the first compile:in:category:. A snapshot and not Iceberg's diff, so the answer does not depend on a registered repository or on what a load left modified."
+	AgentChangeBaseline hasCurrent ifFalse: [
+		AgentChangeBaseline current.
+		^ AgentResult text: 'no changes since baseline (taken now)' ].
+	^ AgentChangeBaseline current asAgentResult
 ]
 
 { #category : 'looking up' }
@@ -45,6 +61,47 @@ AgentApi >> implementorsOf: aSelector [
 	^ AgentResult notImplemented: #implementorsOf:
 ]
 
+{ #category : 'private' }
+AgentApi >> privateBehaviorNamed: aName [
+	"The class or trait called aName, its class side for 'Name class', or nil when there is none"
+	| name meta global |
+	name := aName asString trimBoth.
+	meta := name endsWith: ' class'.
+	meta ifTrue: [ name := (name allButLast: 6) trimBoth ].
+	global := Smalltalk globals at: name asSymbol ifAbsent: [ ^ nil ].
+	(global isClass or: [ global isTrait ]) ifFalse: [ ^ nil ].
+	^ meta ifTrue: [ global classSide ] ifFalse: [ global ]
+]
+
+{ #category : 'private' }
+AgentApi >> privateCompileProblem: aProblem in: aClass source: aSourceString [
+	"The error answer for a failed compile: what, where, the compiler's reason, then the offending line.
+	In this GT a syntax error is an OCCodeError and an unknown name an OCUndeclaredVariableWarning; both know their position in the source."
+	| position line kind reason |
+	reason := aProblem messageText ifNil: [ aProblem description ].
+	(aProblem respondsTo: #position)
+		ifFalse: [ ^ AgentResult error: 'cannot compile in ', aClass name, ': ', aProblem class name, ': ', reason ].
+	position := aProblem position ifNil: [ 0 ].
+	line := self privateLineAt: position in: aSourceString.
+	kind := (aProblem isKindOf: Error) ifTrue: [ 'syntax error' ] ifFalse: [ 'undeclared variable' ].
+	^ AgentResult error: kind, ' in ', aClass name, ' at line ', line printString, ': ', reason, String lf,
+		'  ', (aSourceString lines at: line ifAbsent: [ '' ]) trimBoth
+]
+
+{ #category : 'private' }
+AgentApi >> privateLineAt: aPosition in: aSourceString [
+	"The line number, from 1, of the character at aPosition; line ends are cr, lf or crlf"
+	| line |
+	line := 1.
+	1 to: (aPosition - 1 min: aSourceString size) do: [ :index |
+		| character |
+		character := aSourceString at: index.
+		(character = Character lf
+			or: [ character = Character cr and: [ (aSourceString at: index + 1 ifAbsent: [ nil ]) ~= Character lf ] ])
+			ifTrue: [ line := line + 1 ] ].
+	^ line
+]
+
 { #category : 'looking up' }
 AgentApi >> referencesTo: aClassName [
 	^ AgentResult notImplemented: #referencesTo:
@@ -52,12 +109,28 @@ AgentApi >> referencesTo: aClassName [
 
 { #category : 'changing and running' }
 AgentApi >> runExample: aSelector in: aClassName [
-	^ AgentResult notImplemented: #runExample:in:
+	"Run one gtExample and answer pass, fail (with the line, expected and actual) or error (with the line and the error). A fail or an error is an error answer, and so is a class, a selector or a method that is not an example."
+	| class example |
+	class := self privateBehaviorNamed: aClassName.
+	class ifNil: [ ^ AgentResult error: 'unknown class: ', aClassName asString ].
+	(class includesSelector: aSelector asSymbol)
+		ifFalse: [ ^ AgentResult error: 'unknown example: ', class name, '>>', aSelector ].
+	example := (class >> aSelector asSymbol) gtExample.
+	example ifNil: [ ^ AgentResult error: 'not an example: ', class name, '>>', aSelector ].
+	^ (AgentRunOutcome of: example) asAgentResult
 ]
 
 { #category : 'changing and running' }
-AgentApi >> runExamplesIn: aClassName [
-	^ AgentResult notImplemented: #runExamplesIn:
+AgentApi >> runExamplesIn: aClassOrPackageName [
+	"Run every gtExample of a class or of a package's classes: the argument is a class name, or a package name when no class has that name. Answers the counts first, then only the examples that are red or erroring, sorted by name. An error answer unless all are green."
+	| name classes |
+	name := aClassOrPackageName asString trimBoth.
+	classes := (self privateBehaviorNamed: name)
+		ifNotNil: [ :class | { class } ]
+		ifNil: [ (PackageOrganizer default packageNamed: name ifAbsent: [ nil ])
+			ifNil: [ ^ AgentResult error: 'unknown class or package: ', name ]
+			ifNotNil: [ :package | package definedClasses asArray ] ].
+	^ (AgentRunReport of: (classes flatCollect: [ :each | each gtExamples ]) titled: name) asAgentResult
 ]
 
 { #category : 'looking up' }

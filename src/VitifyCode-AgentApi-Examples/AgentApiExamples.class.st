@@ -36,21 +36,9 @@ AgentApiExamples >> classSummaryOfIsAShell [
 ]
 
 { #category : 'examples' }
-AgentApiExamples >> compileInCategoryIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new compile: 'answer ^ 42' in: #AgentFixtureCanvas category: 'accessing') selector: #compile:in:category:
-]
-
-{ #category : 'examples' }
 AgentApiExamples >> contextForDepthIsAShell [
 	<gtExample>
 	^ self assertShell: (AgentApi new contextFor: #AgentFixtureCanvas depth: 1) selector: #contextFor:depth:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> diffSinceBaselineIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new diffSinceBaseline) selector: #diffSinceBaseline
 ]
 
 { #category : 'examples' }
@@ -69,18 +57,6 @@ AgentApiExamples >> implementorsOfIsAShell [
 AgentApiExamples >> referencesToIsAShell [
 	<gtExample>
 	^ self assertShell: (AgentApi new referencesTo: #AgentFixtureCircle) selector: #referencesTo:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> runExampleInIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new runExample: #sampleCanvasAddsUp in: #AgentFixtureExamples) selector: #runExample:in:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> runExamplesInIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new runExamplesIn: #AgentFixtureExamples) selector: #runExamplesIn:
 ]
 
 { #category : 'examples' }
