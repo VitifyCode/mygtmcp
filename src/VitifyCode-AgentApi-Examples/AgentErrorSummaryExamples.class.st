@@ -38,17 +38,23 @@ AgentErrorSummaryExamples >> erroringExampleSaysWhatWasRaised [
 	self assert: summary causeLine equals: 'AgentFixtureScratchExamples>>erroringExample raised ZeroDivide'.
 	self assert: summary errorClassName equals: 'ZeroDivide'.
 	self assert: summary expected isNil.
+	"Once the run is over the receiver can no longer be read from the stack: better none than a wrong one"
+	self assert: summary receiverText equals: ''.
+	self assert: summary frames asArray equals: #('AgentFixtureScratchExamples>>erroringExample').
+	self assert: summary asAgentText lines size equals: 4.
 	^ summary
 ]
 
 { #category : 'examples' }
 AgentErrorSummaryExamples >> exampleResultKeepsTheExampleFrame [
-	"The stack of a red example is still read after the run: its own frame is the first of ours, the assertion machinery is counted"
+	"The stack of a red example is still read after the run, from the error down to the example's own frame and no further: whatever ran the example is not part of the answer"
 	<gtExample>
 	| summary |
 	summary := self summaryOfRedExample.
 	self assert: summary frames first equals: 'AgentFixtureScratchExamples>>redExample'.
+	self assert: summary frames size equals: 1.
 	self assert: summary systemFrameCount >= 2.
+	self assert: summary removedFrameCount equals: summary systemFrameCount.
 	^ summary
 ]
 
