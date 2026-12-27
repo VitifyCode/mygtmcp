@@ -1,7 +1,7 @@
 "
-One example per `AgentApi` selector. Today each pins the shell: the selector exists, takes these arguments and answers an `AgentResult` saying it is not implemented.
+Pins the public protocol of `AgentApi`: ten selectors and no more. Adding one, or changing what one takes, is a contract change and starts here, in a commit of its own.
 
-Whoever implements a selector replaces its example here with real ones first, sees them fail, then writes the code.
+What each selector answers is pinned by `AgentApiLookupExamples` (the six lookups) and `AgentApiWriteRunExamples` (compile, run, diff).
 "
 Class {
 	#name : 'AgentApiExamples',
@@ -9,15 +9,6 @@ Class {
 	#category : 'VitifyCode-AgentApi-Examples',
 	#package : 'VitifyCode-AgentApi-Examples'
 }
-
-{ #category : 'asserting' }
-AgentApiExamples >> assertShell: aResult selector: aSelector [
-	self assert: aResult class equals: AgentResult.
-	self assert: aResult isError.
-	self assert: (aResult text includesSubstring: 'not implemented').
-	self assert: (aResult text includesSubstring: aSelector).
-	^ aResult
-]
 
 { #category : 'examples' }
 AgentApiExamples >> apiHasTenSelectors [

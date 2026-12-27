@@ -4,7 +4,9 @@ The one object an agent's script talks to: ten selectors, each answering an `Age
 Looking up: `sendersOf:limit:`, `implementorsOf:`, `referencesTo:`, `examplesFor:`, `classSummaryOf:`, `contextFor:depth:`.
 Changing and running: `compile:in:category:`, `runExample:in:`, `runExamplesIn:`, `diffSinceBaseline`.
 
-This is the contract shell: every selector answers `AgentResult notImplemented:`. The protocol is fixed. To add a selector or change what one takes, change `AgentApiExamples>>apiHasTenSelectors` first, on its own.
+The lookups are done by `AgentLookup`; running examples answers through `AgentRunOutcome` and `AgentRunReport`; the diff comes from `AgentChangeBaseline`; a compile also rewrites the class's Tonel file through `AgentTonelExport`. A script reaches this object through the MCP `evaluate` tool (`AgentScriptEvaluator`); `docs/AGENT-API.md` is the guide for agents.
+
+The protocol is fixed. To add a selector or change what one takes, change `AgentApiExamples>>apiHasTenSelectors` first, on its own.
 
 Class and selector arguments are symbols or strings. Helper methods that are not part of the protocol start with `private`.
 "

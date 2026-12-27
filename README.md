@@ -59,7 +59,5 @@ Anyone who can reach the port can then execute code in the image, so do this onl
 
 ## AgentApi contracts
 
-`src/VitifyCode-AgentApi` holds the seams of a backend for coding agents, as contract shells: `AgentApi` (ten selectors, each answering an `AgentResult`), `AgentResult` (text, error flag, one size cap) and `AgentErrorSummary`. Every `AgentApi` selector answers "not implemented" for now. `src/VitifyCode-AgentApi-Fixtures` is a tiny domain with known senders, implementors and examples to assert on, and `src/VitifyCode-AgentApi-Examples` pins all of it. `contracts/` has the JSON schema of a verification verdict.
-
-To implement a selector, replace its `...IsAShell` example in `AgentApiExamples` with real examples first. A change to the protocol itself goes in a commit of its own.
+`src/VitifyCode-AgentApi` is a backend for coding agents: an agent sends one Smalltalk script to the `evaluate` tool, the script talks to one object, `AgentApi` (ten selectors, each answering an `AgentResult`), and one short answer comes back. Errors come back as short summaries (`AgentErrorSummary`), and a script that hangs is stopped by a timeout. `docs/AGENT-API.md` is the guide for agents; `docs/DESIGN.md` explains the pieces and the rules for changing them. `src/VitifyCode-AgentApi-Fixtures` is a tiny domain with known facts that the examples in `src/VitifyCode-AgentApi-Examples` assert on. `contracts/` has the JSON schema of a verification verdict.
 
