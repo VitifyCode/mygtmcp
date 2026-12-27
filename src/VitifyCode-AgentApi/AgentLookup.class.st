@@ -30,6 +30,15 @@ AgentLookup >> classNamed: aNameOrString [
 	^ (global notNil and: [ global isBehavior ]) ifTrue: [ global ] ifFalse: [ nil ]
 ]
 
+{ #category : 'answers' }
+AgentLookup >> classSummaryResultOf: aClassName [
+	"What AgentApi>>classSummaryOf: answers"
+	| class |
+	class := self classNamed: aClassName.
+	class ifNil: [ ^ self unknownClassResult: aClassName ].
+	^ AgentResult text: (AgentLookupClassSummary of: class) text
+]
+
 { #category : 'queries' }
 AgentLookup >> closeClassNamesTo: aString [
 	"At most five class names that look like aString, the closest first: for a name that was misspelt.

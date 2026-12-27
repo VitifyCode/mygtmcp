@@ -17,7 +17,8 @@ Class {
 
 { #category : 'looking up' }
 AgentApi >> classSummaryOf: aClassName [
-	^ AgentResult notImplemented: #classSummaryOf:
+	"One compact block for the class: superclass, package, comment, variables, subclasses, and the methods of each side with their line counts. An unknown class answers the close class names."
+	^ AgentLookup new classSummaryResultOf: aClassName
 ]
 
 { #category : 'changing and running' }
