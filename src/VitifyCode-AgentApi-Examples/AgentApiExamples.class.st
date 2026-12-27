@@ -36,12 +36,6 @@ AgentApiExamples >> classSummaryOfIsAShell [
 ]
 
 { #category : 'examples' }
-AgentApiExamples >> compileInCategoryIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new compile: 'answer ^ 42' in: #AgentFixtureCanvas category: 'accessing') selector: #compile:in:category:
-]
-
-{ #category : 'examples' }
 AgentApiExamples >> contextForDepthIsAShell [
 	<gtExample>
 	^ self assertShell: (AgentApi new contextFor: #AgentFixtureCanvas depth: 1) selector: #contextFor:depth:

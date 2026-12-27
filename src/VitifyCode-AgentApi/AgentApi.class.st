@@ -22,7 +22,18 @@ AgentApi >> classSummaryOf: aClassName [
 
 { #category : 'changing and running' }
 AgentApi >> compile: aSourceString in: aClassName category: aCategoryName [
-	^ AgentResult notImplemented: #compile:in:category:
+	"Compile a method into a class ('Name class' for the class side) and say whether it is new or replaced one. A nil or empty category keeps the method's protocol. A syntax error or an undeclared variable is the answer, with its line, and nothing is installed."
+	| class known category |
+	class := self privateBehaviorNamed: aClassName.
+	class ifNil: [ ^ AgentResult error: 'unknown class: ', aClassName asString ].
+	known := class selectors.
+	category := (aCategoryName isNil or: [ aCategoryName isEmpty ]) ifFalse: [ aCategoryName asString ].
+	^ [ | selector |
+		selector := class compile: aSourceString asString classified: category.
+		AgentResult text: ((known includes: selector) ifTrue: [ 'replaced ' ] ifFalse: [ 'compiled ' ]),
+			class name, '>>', selector, ' (', (class >> selector) protocolName, ')' ]
+		on: Error, OCUndeclaredVariableWarning
+		do: [ :problem | problem return: (self privateCompileProblem: problem in: class source: aSourceString asString) ]
 ]
 
 { #category : 'looking up' }
@@ -43,6 +54,47 @@ AgentApi >> examplesFor: aClassName [
 { #category : 'looking up' }
 AgentApi >> implementorsOf: aSelector [
 	^ AgentResult notImplemented: #implementorsOf:
+]
+
+{ #category : 'private' }
+AgentApi >> privateBehaviorNamed: aName [
+	"The class or trait called aName, its class side for 'Name class', or nil when there is none"
+	| name meta global |
+	name := aName asString trimBoth.
+	meta := name endsWith: ' class'.
+	meta ifTrue: [ name := (name allButLast: 6) trimBoth ].
+	global := Smalltalk globals at: name asSymbol ifAbsent: [ ^ nil ].
+	(global isClass or: [ global isTrait ]) ifFalse: [ ^ nil ].
+	^ meta ifTrue: [ global classSide ] ifFalse: [ global ]
+]
+
+{ #category : 'private' }
+AgentApi >> privateCompileProblem: aProblem in: aClass source: aSourceString [
+	"The error answer for a failed compile: what, where, the compiler's reason, then the offending line.
+	In this GT a syntax error is an OCCodeError and an unknown name an OCUndeclaredVariableWarning; both know their position in the source."
+	| position line kind reason |
+	reason := aProblem messageText ifNil: [ aProblem description ].
+	(aProblem respondsTo: #position)
+		ifFalse: [ ^ AgentResult error: 'cannot compile in ', aClass name, ': ', aProblem class name, ': ', reason ].
+	position := aProblem position ifNil: [ 0 ].
+	line := self privateLineAt: position in: aSourceString.
+	kind := (aProblem isKindOf: Error) ifTrue: [ 'syntax error' ] ifFalse: [ 'undeclared variable' ].
+	^ AgentResult error: kind, ' in ', aClass name, ' at line ', line printString, ': ', reason, String lf,
+		'  ', (aSourceString lines at: line ifAbsent: [ '' ]) trimBoth
+]
+
+{ #category : 'private' }
+AgentApi >> privateLineAt: aPosition in: aSourceString [
+	"The line number, from 1, of the character at aPosition; line ends are cr, lf or crlf"
+	| line |
+	line := 1.
+	1 to: (aPosition - 1 min: aSourceString size) do: [ :index |
+		| character |
+		character := aSourceString at: index.
+		(character = Character lf
+			or: [ character = Character cr and: [ (aSourceString at: index + 1 ifAbsent: [ nil ]) ~= Character lf ] ])
+			ifTrue: [ line := line + 1 ] ].
+	^ line
 ]
 
 { #category : 'looking up' }
