@@ -60,12 +60,6 @@ AgentApiExamples >> examplesForIsAShell [
 ]
 
 { #category : 'examples' }
-AgentApiExamples >> implementorsOfIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new implementorsOf: #area) selector: #implementorsOf:
-]
-
-{ #category : 'examples' }
 AgentApiExamples >> referencesToIsAShell [
 	<gtExample>
 	^ self assertShell: (AgentApi new referencesTo: #AgentFixtureCircle) selector: #referencesTo:

@@ -25,6 +25,36 @@ AgentApiLookupExamples >> assertProjectLinesFirst: lines [
 	^ lines
 ]
 
+{ #category : 'examples - implementors' }
+AgentApiLookupExamples >> implementorsOfPolymorphicSelector [
+	"Every class of the fixture that implements area is listed, before any implementor from GT or Pharo"
+	<gtExample>
+	| result lines |
+	result := AgentApi new implementorsOf: #area.
+	self assert: result isError not.
+	lines := self methodLinesOf: result.
+	self assert: result text lines first equals: 'implementors of #area: ' , lines size printString.
+	AgentFixture knownImplementorsOfArea do: [ :each |
+		self assert: (lines includes: each , '>>area') ].
+	self assert: (lines first: 3) asArray equals: #('AgentFixtureCircle>>area' 'AgentFixtureShape>>area' 'AgentFixtureSquare>>area').
+	self assert: lines size > 3.
+	self assertProjectLinesFirst: lines.
+	self assert: (AgentApi new implementorsOf: 'area') text equals: result text.
+	^ result
+]
+
+{ #category : 'examples - implementors' }
+AgentApiLookupExamples >> implementorsOfUnknownSelector [
+	"A selector nobody implements answers a count of zero and no lines, not an error"
+	<gtExample>
+	| result |
+	result := AgentApi new implementorsOf: #zorkNobodyImplementsThis.
+	self assert: result isError not.
+	self assert: result text equals: 'implementors of #zorkNobodyImplementsThis: 0'.
+	self assert: (AgentApi new implementorsOf: 'zork nobody: even interned this') isError not.
+	^ result
+]
+
 { #category : 'asserting' }
 AgentApiLookupExamples >> isProjectLine: aLine [
 	"Whether the method a Class>>selector line names is in a project package"
