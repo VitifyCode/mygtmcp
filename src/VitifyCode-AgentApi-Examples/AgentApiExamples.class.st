@@ -28,39 +28,3 @@ AgentApiExamples >> apiHasTenSelectors [
 	self assert: selectors equals: #(#classSummaryOf: #compile:in:category: #contextFor:depth: #diffSinceBaseline #examplesFor: #implementorsOf: #referencesTo: #runExample:in: #runExamplesIn: #sendersOf:limit:).
 	^ selectors
 ]
-
-{ #category : 'examples' }
-AgentApiExamples >> classSummaryOfIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new classSummaryOf: #AgentFixtureCanvas) selector: #classSummaryOf:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> contextForDepthIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new contextFor: #AgentFixtureCanvas depth: 1) selector: #contextFor:depth:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> examplesForIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new examplesFor: #AgentFixtureCanvas) selector: #examplesFor:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> implementorsOfIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new implementorsOf: #area) selector: #implementorsOf:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> referencesToIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new referencesTo: #AgentFixtureCircle) selector: #referencesTo:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> sendersOfLimitIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new sendersOf: #area limit: 10) selector: #sendersOf:limit:
-]
