@@ -116,8 +116,16 @@ AgentApi >> runExample: aSelector in: aClassName [
 ]
 
 { #category : 'changing and running' }
-AgentApi >> runExamplesIn: aClassName [
-	^ AgentResult notImplemented: #runExamplesIn:
+AgentApi >> runExamplesIn: aClassOrPackageName [
+	"Run every gtExample of a class or of a package's classes: the argument is a class name, or a package name when no class has that name. Answers the counts first, then only the examples that are red or erroring, sorted by name. An error answer unless all are green."
+	| name classes |
+	name := aClassOrPackageName asString trimBoth.
+	classes := (self privateBehaviorNamed: name)
+		ifNotNil: [ :class | { class } ]
+		ifNil: [ (PackageOrganizer default packageNamed: name ifAbsent: [ nil ])
+			ifNil: [ ^ AgentResult error: 'unknown class or package: ', name ]
+			ifNotNil: [ :package | package definedClasses asArray ] ].
+	^ (AgentRunReport of: (classes flatCollect: [ :each | each gtExamples ]) titled: name) asAgentResult
 ]
 
 { #category : 'looking up' }
