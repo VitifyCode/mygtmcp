@@ -10,6 +10,39 @@ Class {
 	#package : 'VitifyCode-AgentApi-Examples'
 }
 
+{ #category : 'examples - diff' }
+AgentApiWriteRunExamples >> addedClassIsOneLine [
+	"A class that came after the baseline is one line with its number of methods, and no line once it is gone again"
+	<gtExample>
+	^ AgentChangeBaseline withFreshDo: [ :baseline |
+		| inside after |
+		inside := AgentFixture withScratchExamplesDo: [ :aClass | AgentApi new diffSinceBaseline ].
+		after := AgentApi new diffSinceBaseline.
+		self assert: inside text lines asArray equals: #(
+			'1 change since baseline: 1 added, 0 changed, 0 removed'
+			'added class AgentFixtureScratchExamples (3 methods)').
+		self assert: after text equals: 'no changes since baseline'.
+		inside ]
+]
+
+{ #category : 'examples - diff' }
+AgentApiWriteRunExamples >> addedExampleAppearsInDiff [
+	"A method the class did not have at the baseline is listed as added"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		AgentChangeBaseline withFreshDo: [ :baseline |
+			| api result |
+			api := AgentApi new.
+			api compile: 'anotherExample
+	<gtExample>
+	^ 7' in: aClass name category: 'examples'.
+			result := api diffSinceBaseline.
+			self assert: result isError not.
+			self assert: result text equals: '1 change since baseline: 1 added, 0 changed, 0 removed', String lf,
+				'added AgentFixtureScratchExamples>>anotherExample'.
+			result ] ]
+]
+
 { #category : 'examples - run many' }
 AgentApiWriteRunExamples >> allGreenRunIsOneLine [
 	"When every example passes the answer is the counts alone, and not an error"
@@ -22,6 +55,24 @@ AgentApiWriteRunExamples >> allGreenRunIsOneLine [
 		self assert: result isError not.
 		self assert: result text equals: '1 example in AgentFixtureScratchExamples: 1 green, 0 red, 0 error'.
 		result ]
+]
+
+{ #category : 'examples - diff' }
+AgentApiWriteRunExamples >> changedMethodAppearsInDiff [
+	"A method compiled over an existing one with another source is listed as changed"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		AgentChangeBaseline withFreshDo: [ :baseline |
+			| api result |
+			api := AgentApi new.
+			api compile: 'greenExample
+	<gtExample>
+	^ 7' in: aClass name category: 'examples'.
+			result := api diffSinceBaseline.
+			self assert: result isError not.
+			self assert: result text equals: '1 change since baseline: 0 added, 1 changed, 0 removed', String lf,
+				'changed AgentFixtureScratchExamples>>greenExample'.
+			result ] ]
 ]
 
 { #category : 'examples - run many' }
@@ -99,6 +150,19 @@ AgentApiWriteRunExamples >> erroringExampleAnswersSummary [
 		result ]
 ]
 
+{ #category : 'examples - diff' }
+AgentApiWriteRunExamples >> examplesDoNotMoveTheSharedBaseline [
+	"The baseline an agent's run started from is the same object before and after an example took a fresh one"
+	<gtExample>
+	| shared |
+	shared := AgentChangeBaseline current.
+	AgentChangeBaseline withFreshDo: [ :baseline |
+		self assert: baseline ~~ shared.
+		self assert: AgentChangeBaseline current == baseline ].
+	self assert: AgentChangeBaseline current == shared.
+	^ shared
+]
+
 { #category : 'examples - run one' }
 AgentApiWriteRunExamples >> greenExampleAnswersPass [
 	"A green example answers pass and its name, and is not an error"
@@ -111,6 +175,20 @@ AgentApiWriteRunExamples >> greenExampleAnswersPass [
 		self assert: (result text beginsWith: 'pass AgentFixtureScratchExamples>>greenExample').
 		self assert: result text lines size equals: 1.
 		result ]
+]
+
+{ #category : 'examples - diff' }
+AgentApiWriteRunExamples >> noChangeAnswersEmptyDiff [
+	"Right after a baseline nothing has changed, and the answer says so in one line"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		AgentChangeBaseline withFreshDo: [ :baseline |
+			| result |
+			result := AgentApi new diffSinceBaseline.
+			self assert: result class equals: AgentResult.
+			self assert: result isError not.
+			self assert: result text equals: 'no changes since baseline'.
+			result ] ]
 ]
 
 { #category : 'examples - run many' }
@@ -160,6 +238,38 @@ AgentApiWriteRunExamples >> redExampleAnswersExpectedAndActual [
 		result ]
 ]
 
+{ #category : 'examples - diff' }
+AgentApiWriteRunExamples >> removedClassIsOneLine [
+	"A class of the baseline that is gone is one line with the number of methods it had"
+	<gtExample>
+	| baseline |
+	baseline := AgentFixture withScratchExamplesDo: [ :aClass | AgentChangeBaseline new ].
+	self assert: baseline changeLines equals: #('removed class AgentFixtureScratchExamples (3 methods)').
+	^ baseline
+]
+
+{ #category : 'examples - diff' }
+AgentApiWriteRunExamples >> removedMethodAppearsInDiff [
+	"A method that is gone is listed as removed; with an added and a changed one the lines come sorted"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		AgentChangeBaseline withFreshDo: [ :baseline |
+			| api result |
+			api := AgentApi new.
+			aClass removeSelector: #redExample.
+			api compile: 'greenExample
+	^ 7' in: aClass name category: 'examples'.
+			api compile: 'answer
+	^ 42' in: aClass name, ' class' category: 'accessing'.
+			result := api diffSinceBaseline.
+			self assert: result text lines asArray equals: #(
+				'3 changes since baseline: 1 added, 1 changed, 1 removed'
+				'added AgentFixtureScratchExamples class>>answer'
+				'changed AgentFixtureScratchExamples>>greenExample'
+				'removed AgentFixtureScratchExamples>>redExample').
+			result ] ]
+]
+
 { #category : 'examples - compile' }
 AgentApiWriteRunExamples >> replacesExistingMethod [
 	"Compiling a selector the class already has replaces the method, and the answer says so"
@@ -174,6 +284,21 @@ AgentApiWriteRunExamples >> replacesExistingMethod [
 		self assert: aClass new greenExample equals: 7.
 		self assert: result text equals: 'replaced AgentFixtureScratchExamples>>greenExample (examples)'.
 		result ]
+]
+
+{ #category : 'examples - diff' }
+AgentApiWriteRunExamples >> sameSourceIsNoChange [
+	"Compiling a method again with the source it had is not a change"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		AgentChangeBaseline withFreshDo: [ :baseline |
+			| api compiled result |
+			api := AgentApi new.
+			compiled := api compile: (aClass >> #greenExample) sourceCode in: aClass name category: 'examples'.
+			self assert: (compiled text beginsWith: 'replaced').
+			result := api diffSinceBaseline.
+			self assert: result text equals: 'no changes since baseline'.
+			result ] ]
 ]
 
 { #category : 'examples - compile' }

@@ -42,12 +42,6 @@ AgentApiExamples >> contextForDepthIsAShell [
 ]
 
 { #category : 'examples' }
-AgentApiExamples >> diffSinceBaselineIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new diffSinceBaseline) selector: #diffSinceBaseline
-]
-
-{ #category : 'examples' }
 AgentApiExamples >> examplesForIsAShell [
 	<gtExample>
 	^ self assertShell: (AgentApi new examplesFor: #AgentFixtureCanvas) selector: #examplesFor:
