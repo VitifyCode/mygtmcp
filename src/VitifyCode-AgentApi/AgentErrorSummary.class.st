@@ -4,6 +4,7 @@ Turns an exception or a failed example into a short text an agent can act on: wh
 - `AgentErrorSummary fromException: anException` must be sent while the exception is being handled (inside the `on:do:` block): everything is read from the exception at that moment and kept as strings, so the summary holds no context, no receiver and nothing of the UI.
 - `errorClassName`, `messageText` and `receiverText` say what failed. The receiver's printString is cut to `receiverTextLimit` characters, on one line.
 - `frames` says where in our code: the project frames the error went through, innermost first, `maxFrames` at most. System frames are counted (`systemFrameCount`, `removedFrameCount`), not shown. `AgentErrorFrameFilter` reads the stack and defines what a project frame is.
+- For a message not understood, `closeSelectors` and `implementorsElsewhere` say what to look at: the selectors the receiver does understand that are close to `missingSelector`, and the classes that implement it (`AgentErrorSelectorHints`).
 - `fromExampleResult:` and `asAgentText` are still the contract shell.
 "
 Class {
@@ -16,7 +17,10 @@ Class {
 		'receiverText',
 		'frames',
 		'systemFrameCount',
-		'removedFrameCount'
+		'removedFrameCount',
+		'missingSelector',
+		'closeSelectors',
+		'implementorsElsewhere'
 	],
 	#category : 'VitifyCode-AgentApi',
 	#package : 'VitifyCode-AgentApi'
@@ -51,6 +55,12 @@ AgentErrorSummary >> asAgentText [
 ]
 
 { #category : 'accessing' }
+AgentErrorSummary >> closeSelectors [
+	"For a message not understood: the selectors the receiver understands that are close to the one sent, closest first, three at most. Empty for other errors."
+	^ closeSelectors
+]
+
+{ #category : 'accessing' }
 AgentErrorSummary >> errorClassName [
 	"The name of the exception's class, for example 'ZeroDivide'"
 	^ errorClassName
@@ -62,6 +72,12 @@ AgentErrorSummary >> frames [
 	^ frames
 ]
 
+{ #category : 'accessing' }
+AgentErrorSummary >> implementorsElsewhere [
+	"For a message not understood: names of the classes that implement the selector sent, ours first, three at most. Empty for other errors."
+	^ implementorsElsewhere
+]
+
 { #category : 'initialization' }
 AgentErrorSummary >> initialize [
 	super initialize.
@@ -70,13 +86,21 @@ AgentErrorSummary >> initialize [
 	receiverText := ''.
 	frames := #().
 	systemFrameCount := 0.
-	removedFrameCount := 0
+	removedFrameCount := 0.
+	closeSelectors := #().
+	implementorsElsewhere := #()
 ]
 
 { #category : 'accessing' }
 AgentErrorSummary >> messageText [
 	"The exception's own message on one line, empty when it has none"
 	^ messageText
+]
+
+{ #category : 'accessing' }
+AgentErrorSummary >> missingSelector [
+	"For a message not understood: the selector sent. Nil for other errors."
+	^ missingSelector
 ]
 
 { #category : 'private' }
@@ -112,22 +136,35 @@ AgentErrorSummary >> removedFrameCount [
 
 { #category : 'private' }
 AgentErrorSummary >> setException: anException [
+	| filter |
 	errorClassName := anException class name asString.
 	messageText := self oneLine: (anException messageText ifNil: [ '' ]) asString upTo: 200.
 	receiverText := self
 		oneLine: (self printStringOf: ([ anException receiver ] on: Error do: [ :error | nil ]))
 		upTo: self class receiverTextLimit.
-	self setFramesFrom: ([ anException signalerContext ] on: Error do: [ :error | nil ])
+	filter := AgentErrorFrameFilter new maxFrames: self class maxFrames; yourself.
+	self setFramesFrom: ([ anException signalerContext ] on: Error do: [ :error | nil ]) filter: filter.
+	(anException isKindOf: MessageNotUnderstood) ifTrue: [
+		[ self setHintsFor: anException message selector receiver: anException receiver filter: filter ]
+			on: Error
+			do: [ :error | "no hint is better than a second error" ] ]
 ]
 
 { #category : 'private' }
-AgentErrorSummary >> setFramesFrom: aContext [
-	| filter |
-	filter := AgentErrorFrameFilter new maxFrames: self class maxFrames; yourself.
-	filter readFrom: aContext.
-	frames := filter frames.
-	systemFrameCount := filter systemFrameCount.
-	removedFrameCount := filter systemFrameCount + filter omittedProjectFrameCount
+AgentErrorSummary >> setFramesFrom: aContext filter: aFilter [
+	aFilter readFrom: aContext.
+	frames := aFilter frames.
+	systemFrameCount := aFilter systemFrameCount.
+	removedFrameCount := aFilter systemFrameCount + aFilter omittedProjectFrameCount
+]
+
+{ #category : 'private' }
+AgentErrorSummary >> setHintsFor: aSelector receiver: anObject filter: aFilter [
+	| hints |
+	hints := AgentErrorSelectorHints new filter: aFilter; yourself.
+	missingSelector := aSelector asString.
+	closeSelectors := hints closeTo: aSelector in: anObject class.
+	implementorsElsewhere := hints classesImplementing: aSelector
 ]
 
 { #category : 'private' }
