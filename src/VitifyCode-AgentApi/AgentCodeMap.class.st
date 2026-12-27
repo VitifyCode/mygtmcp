@@ -28,7 +28,7 @@ AgentCodeMap class >> forPackages: aCollectionOfNames [
 { #category : 'accessing' }
 AgentCodeMap class >> maxLineSize [
 	"Characters. Longer comments and longer lists of selectors are cut."
-	^ 140
+	^ 200
 ]
 
 { #category : 'private' }
@@ -137,8 +137,9 @@ AgentCodeMap >> writePackageNamed: aName on: aStream [
 	package ifNil: [
 		aStream nextPutAll: '## '; nextPutAll: aName; lf; lf; nextPutAll: '(no such package in the image)'; lf.
 		^ self ].
-	aStream nextPutAll: (self headingFor: package); lf; lf.
+	aStream nextPutAll: (self headingFor: package); lf.
 	classes := package definedClasses asArray sorted: [ :a :b | a name <= b name ].
+	(classes isEmpty and: [ package extensionMethods isEmpty ]) ifFalse: [ aStream lf ].
 	classes do: [ :each |
 		aStream nextPutAll: (self classLineFor: each); lf.
 		self writeMethods: (self ownMethodsOf: each classSide), (self ownMethodsOf: each instanceSide) on: aStream ].
