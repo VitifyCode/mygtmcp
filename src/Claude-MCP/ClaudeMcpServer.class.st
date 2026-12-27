@@ -30,6 +30,7 @@ server stop.
 
 - `port:` — sets the HTTP port the MCP server listens on.
 - `maxLength:` — sets the maximum character length for tool result strings (default: 2000).
+- `evaluateTimeout:` — a `Duration` after which the `evaluate` tool stops a script that is still running (default: `AgentScriptEvaluator defaultTimeout`, twenty minutes).
 
 ## Available Tools
 
@@ -44,7 +45,7 @@ The server registers the following tools via `addAllTools`:
 **Code editing**
 - `defineClass` — define a new class.
 - `defineMethod` — define or update a method on a class.
-- `evaluate` — evaluate a Smalltalk expression and return the result.
+- `evaluate` — evaluate a Smalltalk script and return its last value. The work is `AgentScriptEvaluator`'s: errors, halts, warnings and syntax errors come back flagged as errors, a stuck script is stopped at `evaluateTimeout`, and every call gets an answer. `docs/AGENT-API.md` is the guide for agents.
 
 **Lepiter knowledge base**
 - `listPages` — list all Lepiter pages.
@@ -57,6 +58,7 @@ The server registers the following tools via `addAllTools`:
 
 - `server` — the underlying `ClaudeGtLMcpServer` instance.
 - `maxLength` — maximum character length for truncating tool output (default 2000).
+- `evaluateTimeout` — how long the `evaluate` tool lets a script run; nil means the default.
 
 "
 Class {
@@ -65,7 +67,8 @@ Class {
 	#instVars : [
 		'server',
 		'maxLength',
-		'announcer'
+		'announcer',
+		'evaluateTimeout'
 	],
 	#classInstVars : [
 		'DefaultInstance'
@@ -201,18 +204,18 @@ ClaudeMcpServer >> addDefineMethodTool [
 
 { #category : 'tools' }
 ClaudeMcpServer >> addEvaluateTool [
+	"The logic is AgentScriptEvaluator's: nothing the script does escapes or hangs, and the answer is an AgentResult. Its text is the tool's answer; an error one is signalled, which is how a tool of ClaudeGtLMcpServer gets isError set"
 	self addTool: (ClaudeMcpTextTool new
 		name: 'evaluate';
 		parameters: {'expression'. 'maxLength'};
-		description: 'Evaluates a Smalltalk expression and returns the result as a string. Results are truncated to maxLength (default 2000 characters).';
+		description: 'Evaluates a Smalltalk script and returns the printString of its last value, cut at maxLength characters (2000 is usual, 8000 the most). A script can ask AgentApi about the code, several questions at once (AgentApi new sendersOf: #foo limit: 10; see docs/AGENT-API.md or AgentScriptEvaluator agentGuide): a last value that is an AgentResult is returned as its text. An error, a Halt, a Warning, a syntax error, a question to the user or a script still running at the server''s timeout is answered with isError set and a short text saying what happened; no call is left without an answer.';
 		block: [ :functionCall |
-			| args result max |
+			| args |
 			args := functionCall arguments.
-			max := (args at: 'maxLength' ifAbsent: [ maxLength ]) asNumber.
-			[ result := Smalltalk compiler evaluate: (args at: 'expression').
-			  self truncate: result printString to: max ]
-				on: Error
-				do: [ :e | 'Error: ', e class name, ' - ', e messageText ] ])
+			self evaluateToolAnswerFor: (AgentScriptEvaluator new
+				maxLength: (args at: 'maxLength' ifAbsent: [ maxLength ]) asNumber;
+				timeout: self evaluateTimeout;
+				evaluate: (args at: 'expression')) ])
 ]
 
 { #category : 'tools' }
@@ -467,6 +470,26 @@ ClaudeMcpServer >> announcer [
 ClaudeMcpServer >> ensureRunning [
 	"Start the MCP server if it is not already running."
 	self isRunning ifFalse: [ self start ]
+]
+
+{ #category : 'accessing' }
+ClaudeMcpServer >> evaluateTimeout [
+	"The Duration after which the evaluate tool stops a script that is still running. nil in an instance saved before this choice existed: the default"
+	^ evaluateTimeout ifNil: [ AgentScriptEvaluator defaultTimeout ]
+]
+
+{ #category : 'accessing' }
+ClaudeMcpServer >> evaluateTimeout: aDuration [
+	"Takes effect at the next evaluate call"
+	evaluateTimeout := aDuration
+]
+
+{ #category : 'private' }
+ClaudeMcpServer >> evaluateToolAnswerFor: anAgentResult [
+	"The text of the result. An error result is signalled, and ClaudeGtLMcpServer answers it with isError set. In debug mode that server passes errors on to a debugger, which is of no use for an error that was already handled inside the script, so there the text is answered as it was before: starting with 'Error: ', not flagged"
+	anAgentResult isError ifFalse: [ ^ anAgentResult text ].
+	server isDebug == true ifTrue: [ ^ 'Error: ' , anAgentResult text ].
+	^ AgentScriptFailure signalFor: anAgentResult
 ]
 
 { #category : 'gt-actions' }
