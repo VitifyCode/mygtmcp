@@ -94,6 +94,39 @@ AgentApiLookupExamples >> projectPackagesAreThoseOutsideTheDistribution [
 	^ lookup
 ]
 
+{ #category : 'examples - references' }
+AgentApiLookupExamples >> referencesToFixtureClass [
+	"AgentFixtureCanvas class>>sample refers to AgentFixtureCircle, and no other method of the fixture does"
+	<gtExample>
+	| result lines |
+	result := AgentApi new referencesTo: #AgentFixtureCircle.
+	self assert: result isError not.
+	lines := self methodLinesOf: result.
+	self assert: result text lines first equals: 'references to AgentFixtureCircle: ' , lines size printString.
+	self assert: (lines includes: 'AgentFixtureCanvas class>>sample').
+	self
+		assert: (lines select: [ :each | (self methodAt: each) package == AgentFixture package ]) asArray
+		equals: #('AgentFixtureCanvas class>>sample').
+	self assertProjectLinesFirst: lines.
+	self assert: (AgentApi new referencesTo: 'AgentFixtureCircle') text equals: result text.
+	self assert: ((self methodLinesOf: (AgentApi new referencesTo: #AgentFixtureSquare)) includes: 'AgentFixtureCanvas class>>sample').
+	^ result
+]
+
+{ #category : 'examples - references' }
+AgentApiLookupExamples >> referencesToUnknownClassSuggestsNames [
+	"A misspelt class name answers the close class names, and it is not an error"
+	<gtExample>
+	| result |
+	result := AgentApi new referencesTo: #AgentFixtureCircel.
+	self assert: result isError not.
+	self assert: (result text beginsWith: 'no class named AgentFixtureCircel. Close names: AgentFixtureCircle').
+	self assert: result text lines size equals: 1.
+	self assert: (AgentApi new referencesTo: 'Qqzzxxyy') text equals: 'no class named Qqzzxxyy'.
+	self assert: (AgentApi new referencesTo: 'Qqzzxxyy') isError not.
+	^ result
+]
+
 { #category : 'examples - senders' }
 AgentApiLookupExamples >> sendersAcceptAString [
 	"A selector given as a string answers what the symbol answers"
