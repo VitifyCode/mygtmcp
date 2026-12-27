@@ -14,10 +14,6 @@ A list that would not fit in `AgentResult maxTextSize` is shortened here, and it
 Class {
 	#name : 'AgentLookup',
 	#superclass : 'Object',
-	#instVars : [
-		'projectFlags',
-		'gtPackageNames'
-	],
 	#category : 'VitifyCode-AgentApi',
 	#package : 'VitifyCode-AgentApi'
 }
@@ -93,16 +89,6 @@ AgentLookup >> examplesResultOf: aClassName [
 		limit: methods size
 ]
 
-{ #category : 'private' }
-AgentLookup >> gtPackageNames [
-	"The names of the packages GT's own baseline loads, as GT lists them. Empty where GT cannot say."
-	^ gtPackageNames ifNil: [
-		gtPackageNames := [ ((Smalltalk globals at: #BaselineOfGToolkit) gtRlAllValidRPackages
-			collect: [ :each | each name asString ]) asSet ]
-			on: Error
-			do: [ :error | error return: Set new ] ]
-]
-
 { #category : 'queries' }
 AgentLookup >> implementorsOf: aSelector [
 	"The methods named aSelector, one per implementing class, in the one order"
@@ -126,35 +112,10 @@ AgentLookup >> implementorsResultOf: aSelector [
 		limit: (methods size max: 1)
 ]
 
-{ #category : 'initialization' }
-AgentLookup >> initialize [
-	super initialize.
-	projectFlags := Dictionary new
-]
-
-{ #category : 'private' }
-AgentLookup >> isDistributionPackage: aPackage [
-	"Whether aPackage came with GT or Pharo: see isProjectPackage:"
-	| name |
-	name := aPackage name asString.
-	(name beginsWith: 'BaselineOf') ifTrue: [ ^ true ].
-	(self gtPackageNames includes: name) ifTrue: [ ^ true ].
-	^ aPackage methods anySatisfy: [ :each |
-		(SourceFiles fileIndexFromSourcePointer: each sourcePointer) = 1 ]
-]
-
 { #category : 'project packages' }
 AgentLookup >> isProjectPackage: aPackage [
-	"Whether aPackage is outside the GT and Pharo distribution, which is what makes it a project package.
-	A package is part of the distribution when one of these holds:
-	- GT's baseline loads it (BaselineOfGToolkit gtRlAllValidRPackages),
-	- one of its methods has its source in the Pharo sources file, where only what Pharo ships is,
-	- it holds a baseline (its name starts with BaselineOf).
-	Iceberg is not asked, so the answer is the same whether or not a repository is registered with it."
-	aPackage ifNil: [ ^ false ].
-	^ projectFlags
-		at: aPackage name
-		ifAbsentPut: [ (self isDistributionPackage: aPackage) not ]
+	"Whether aPackage is project code, as opposed to what came with GT and Pharo. The rule is in AgentProjectPackages, which error summaries ask too. Iceberg is not asked, so the answer is the same whether or not a repository is registered with it."
+	^ AgentProjectPackages default isProject: aPackage
 ]
 
 { #category : 'writing' }
