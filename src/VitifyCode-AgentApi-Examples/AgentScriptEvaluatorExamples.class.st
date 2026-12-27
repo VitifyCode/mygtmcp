@@ -49,6 +49,51 @@ AgentScriptEvaluatorExamples >> evaluatesExpression [
 ]
 
 { #category : 'examples' }
+AgentScriptEvaluatorExamples >> haltAnswersSummary [
+	"A Halt, a Warning and an exception that is not an Error stop the script and come back as errors naming their class. A Notification that is only information does not stop it"
+	<gtExample>
+	| evaluator halt warning other |
+	evaluator := AgentScriptEvaluator new.
+	halt := self evaluate: 'self halt. #afterHalt' with: evaluator.
+	self assert: halt class equals: AgentResult.
+	self assert: halt isError.
+	self assert: (halt text includesSubstring: 'Halt').
+	self assert: (halt text includesSubstring: 'afterHalt') not.
+	warning := self evaluate: 'Warning signal: ''careful''. #afterWarning' with: evaluator.
+	self assert: warning class equals: AgentResult.
+	self assert: warning isError.
+	self assert: (warning text includesSubstring: 'Warning').
+	self assert: (warning text includesSubstring: 'afterWarning') not.
+	other := self evaluate: 'TestFailure new signal: ''odd''. #afterOther' with: evaluator.
+	self assert: other class equals: AgentResult.
+	self assert: other isError.
+	self assert: (other text includesSubstring: 'TestFailure').
+	self assert: (self evaluate: 'Notification signal: ''for your information''. #afterNotification' with: evaluator) text equals: '#afterNotification'.
+	^ halt
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> imageStillResponsiveAfterError [
+	"After every kind of failing script the next script is answered, and other processes of the image still get their turn"
+	<gtExample>
+	| evaluator semaphore next |
+	evaluator := AgentScriptEvaluator new.
+	#('1 / 0' 'self halt' 'Warning signal: ''careful''' 'nil zork' '1 + ' 'zork bar') do: [ :each |
+		| failed |
+		failed := self evaluate: each with: evaluator.
+		self assert: failed class equals: AgentResult.
+		self assert: failed isError.
+		self assert: (self evaluate: '3 + 4' with: evaluator) text equals: '7' ].
+	semaphore := Semaphore new.
+	[ semaphore signal ] fork.
+	self assert: (semaphore waitTimeoutMilliseconds: 2000) not.
+	next := self evaluate: '6 * 7' with: AgentScriptEvaluator new.
+	self assert: next isError not.
+	self assert: next text equals: '42'.
+	^ next
+]
+
+{ #category : 'examples' }
 AgentScriptEvaluatorExamples >> infiniteLoopIsStopped [
 	"A tight loop and a wait that nothing ends both come back once the evaluator's timeout has passed"
 	<gtExample>
@@ -95,6 +140,23 @@ AgentScriptEvaluatorExamples >> resultIsCapped [
 ]
 
 { #category : 'examples' }
+AgentScriptEvaluatorExamples >> runtimeErrorAnswersSummary [
+	"An error while the script runs is answered as an error that names the exception class: AgentErrorSummary's text when it does, the evaluator's own line otherwise. The evaluate tool's old 'Error: Class - message' line is gone"
+	<gtExample>
+	| result notUnderstood |
+	result := self evaluate: '1 / 0' with: AgentScriptEvaluator new.
+	self assert: result class equals: AgentResult.
+	self assert: result isError.
+	self assert: (result text includesSubstring: 'ZeroDivide').
+	self assert: (result text beginsWith: 'Error: ZeroDivide - ') not.
+	notUnderstood := self evaluate: 'AgentFixtureCanvas sample zork' with: AgentScriptEvaluator new.
+	self assert: notUnderstood isError.
+	self assert: (notUnderstood text includesSubstring: 'MessageNotUnderstood').
+	self assert: (notUnderstood text beginsWith: 'Error: ') not.
+	^ result
+]
+
+{ #category : 'examples' }
 AgentScriptEvaluatorExamples >> scriptCanUseAgentApi [
 	"A script whose last value is an AgentResult gets that result back as it is, not its printString: what AgentApi answers is what the agent reads"
 	<gtExample>
@@ -120,6 +182,26 @@ AgentScriptEvaluatorExamples >> swallowedTimeoutIsSignalledAgain [
 	self assert: result isError.
 	self assert: (result text includesSubstring: 'Timeout').
 	self assert: millis < 2500.
+	^ result
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> syntaxErrorAnswersLineAndReason [
+	"A script that does not compile is answered with the line, the compiler's reason and the line's text, so the agent can fix it without sending it again to find out"
+	<gtExample>
+	| result undeclared lf |
+	lf := String lf.
+	result := self evaluate: '| a |' , lf , 'a := 3.' , lf , 'a := 1 + .' , lf , 'a' with: AgentScriptEvaluator new.
+	self assert: result class equals: AgentResult.
+	self assert: result isError.
+	self assert: (result text includesSubstring: 'line 3').
+	self assert: (result text includesSubstring: 'Variable or expression expected').
+	self assert: (result text includesSubstring: 'a := 1 + .').
+	undeclared := self evaluate: '3 + 4.' , lf , 'zork bar' with: AgentScriptEvaluator new.
+	self assert: undeclared isError.
+	self assert: (undeclared text includesSubstring: 'line 2').
+	self assert: (undeclared text includesSubstring: 'Undeclared variable').
+	self assert: (undeclared text includesSubstring: 'zork bar').
 	^ result
 ]
 
