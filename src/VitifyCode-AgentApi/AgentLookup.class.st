@@ -18,6 +18,36 @@ Class {
 	#package : 'VitifyCode-AgentApi'
 }
 
+{ #category : 'queries' }
+AgentLookup >> classNamed: aNameOrString [
+	"The class or trait with that name, or nil. The name of a metaclass, Foo class, answers Foo."
+	| name symbol global |
+	name := aNameOrString asString trimBoth.
+	(name endsWith: ' class') ifTrue: [ name := name allButLast: 6 ].
+	symbol := Symbol findInterned: name.
+	symbol ifNil: [ ^ nil ].
+	global := Smalltalk globals at: symbol ifAbsent: [ nil ].
+	^ (global notNil and: [ global isBehavior ]) ifTrue: [ global ] ifFalse: [ nil ]
+]
+
+{ #category : 'queries' }
+AgentLookup >> closeClassNamesTo: aString [
+	"At most five class names that look like aString, the closest first: for a name that was misspelt.
+	Only names with the same first letter are compared, to keep it quick."
+	| target first scored |
+	target := aString asString trimBoth.
+	target isEmpty ifTrue: [ ^ #() ].
+	first := target first asLowercase.
+	scored := OrderedCollection new.
+	Smalltalk globals classNames do: [ :each |
+		each first asLowercase = first ifTrue: [
+			| score |
+			score := each alike: target.
+			score * 3 >= (target size * 2) ifTrue: [ scored add: each asString -> score ] ] ].
+	scored sort: [ :a :b | a value > b value or: [ a value = b value and: [ a key <= b key ] ] ].
+	^ (scored first: (scored size min: 5)) collect: [ :each | each key ] as: Array
+]
+
 { #category : 'private' }
 AgentLookup >> gtPackageNames [
 	"The names of the packages GT's own baseline loads, as GT lists them. Empty where GT cannot say."
@@ -87,6 +117,26 @@ AgentLookup >> labelOf: aMethod [
 	^ aMethod methodClass name , '>>' , aMethod selector
 ]
 
+{ #category : 'answers' }
+AgentLookup >> referencesResultOf: aClassName [
+	"What AgentApi>>referencesTo: answers"
+	| class methods |
+	class := self classNamed: aClassName.
+	class ifNil: [ ^ self unknownClassResult: aClassName ].
+	methods := self referencesTo: class.
+	^ self
+		resultTitled: 'references to ' , class name
+		methods: methods
+		limit: (methods size max: 1)
+]
+
+{ #category : 'queries' }
+AgentLookup >> referencesTo: aClass [
+	"The methods that refer to aClass by name, in the one order"
+	^ self sortedMethods: ((SystemNavigation default allReferencesTo: aClass instanceSide binding)
+		select: [ :each | each isCompiledMethod ])
+]
+
 { #category : 'writing' }
 AgentLookup >> resultTitled: aTitle methods: methods limit: anInteger [
 	"A header with the count, then at most anInteger Class>>selector lines, fewer if they would not fit in one answer"
@@ -144,4 +194,16 @@ AgentLookup >> sortedMethods: methods [
 		as: Array.
 	keyed sort: [ :a :b | a first < b first or: [ a first = b first and: [ a second <= b second ] ] ].
 	^ keyed collect: [ :each | each last ]
+]
+
+{ #category : 'answers' }
+AgentLookup >> unknownClassResult: aClassName [
+	"What a lookup answers for a class that does not exist: the close names, as an answer and not as an error"
+	| close |
+	close := self closeClassNamesTo: aClassName.
+	^ AgentResult text: (String streamContents: [ :stream |
+		stream nextPutAll: 'no class named '; nextPutAll: aClassName asString trimBoth.
+		close isEmpty ifFalse: [
+			stream nextPutAll: '. Close names: '.
+			close do: [ :each | stream nextPutAll: each ] separatedBy: [ stream nextPutAll: ', ' ] ] ])
 ]

@@ -48,7 +48,8 @@ AgentApi >> implementorsOf: aSelector [
 
 { #category : 'looking up' }
 AgentApi >> referencesTo: aClassName [
-	^ AgentResult notImplemented: #referencesTo:
+	"The methods that refer to the class, one Class>>selector line each under a header with the count, project packages first. An unknown class answers the close class names."
+	^ AgentLookup new referencesResultOf: aClassName
 ]
 
 { #category : 'changing and running' }
