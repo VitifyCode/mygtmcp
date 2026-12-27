@@ -1,7 +1,11 @@
 "
 Finds things in the image for `AgentApi`'s lookups and writes the answers: one instance per call.
 
-The queries answer methods and classes (`sendersOf:`, `isProjectPackage:`); the `...ResultOf:` methods turn them into the `AgentResult` an agent reads: a header line with the count, then one `Class>>selector` line per method.
+The queries answer methods and classes (`sendersOf:`, `implementorsOf:`, `referencesTo:`, `examplesFor:`, `classNamed:`); the `...ResultOf:` methods turn them into the `AgentResult` an agent reads: a header line with the count, then one `Class>>selector` line per method. The class summary is written by `AgentLookupClassSummary` and the context pack by `AgentLookupPack`.
+
+A sender is a method that sends the selector; a method that only holds the symbol is not one. A reference is a method that names the class in its code. An unknown class is answered with the close class names (`unknownClassResult:`), not with an error.
+
+`methodsWithLiteralIn:` is the one scan of the image the references and the pack are built on: about a quarter of a second for 470,000 methods.
 
 Method lists have one order everywhere: methods of project packages first, then the rest, each group sorted by its `Class>>selector` line. `isProjectPackage:` says what a project package is.
 
@@ -130,6 +134,7 @@ AgentLookup >> initialize [
 
 { #category : 'private' }
 AgentLookup >> isDistributionPackage: aPackage [
+	"Whether aPackage came with GT or Pharo: see isProjectPackage:"
 	| name |
 	name := aPackage name asString.
 	(name beginsWith: 'BaselineOf') ifTrue: [ ^ true ].
