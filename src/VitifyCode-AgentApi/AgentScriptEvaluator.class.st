@@ -12,7 +12,7 @@ The timeout is `valueWithin:onTimeout:`: a watchdog process, at priority 79, sig
 
 - **A blocking primitive or FFI call cannot be stopped.** While the VM is inside one (`LibC system: 'sleep 600'`, a blocking read on a socket or a pipe opened without a timeout), no Smalltalk process runs, the watchdog included. The whole image waits until the call returns. Give such calls their own limit, or do not make them.
 - A script that raises its own priority to 79 or more is never pre-empted by the watchdog.
-- `TimedOut` is a `Notification`. A script that catches `Exception` around every step of a loop (`[ ... ] on: Exception do: [ ... ]` inside `whileTrue`) can swallow it and keep going. Catch `Error`, not `Exception`.
+- `TimedOut` is a `Notification`. A script that catches `Exception` around every step of a loop (`[ ... ] on: Exception do: [ ... ]` inside `whileTrue`) swallows it and keeps going. The evaluator signals again every 100 ms until the script is out, so such a script is stopped late, not never; one that retries on every exception is not stopped at all. Catch `Error`, not `Exception`.
 
 Processes that a script forks are not the script: they keep running after it has answered or was stopped.
 "
@@ -36,9 +36,11 @@ AgentScriptEvaluator class >> defaultTimeout [
 { #category : 'evaluating' }
 AgentScriptEvaluator >> evaluate: aString [
 	"Run the script and answer an AgentResult: its last value, what went wrong, or that it was stopped at the timeout"
-	^ [ self evaluateWithoutTimeout: aString ]
-		valueWithin: timeout
-		onTimeout: [ self timeoutResult ]
+	| script insistent |
+	script := [ self evaluateWithoutTimeout: aString ].
+	insistent := self signalTimeoutAgainFor: script in: Processor activeProcess.
+	^ [ script valueWithin: timeout onTimeout: [ self timeoutResult ] ]
+		ensure: [ insistent terminate ]
 ]
 
 { #category : 'private' }
@@ -77,6 +79,16 @@ AgentScriptEvaluator >> resultFor: anObject [
 	^ AgentResult text: (printed size > maxLength
 		ifTrue: [ (printed first: maxLength) , '... (truncated, ' , (printed size - maxLength) asString , ' more chars)' ]
 		ifFalse: [ printed ])
+]
+
+{ #category : 'private' }
+AgentScriptEvaluator >> signalTimeoutAgainFor: aBlock in: aProcess [
+	"valueWithin:onTimeout: signals TimedOut once, and a script that catches Exception can swallow it. Answer a process that signals it again every 100 ms from shortly after the timeout, until it is terminated. It runs at the priority of valueWithin:onTimeout:'s own watchdog, and its signal carries the tag that one's handler looks for: the block"
+	^ [ (Delay forMilliseconds: timeout asMilliSeconds + 100) wait.
+	[ aProcess signalException: (TimedOut new tag: aBlock).
+	(Delay forMilliseconds: 100) wait ] repeat ]
+		forkAt: Processor timingPriority - 1
+		named: 'AgentScriptEvaluator timeout'
 ]
 
 { #category : 'accessing' }
