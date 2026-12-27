@@ -37,7 +37,7 @@ GtHome (extension)
 
 ## MyGtMcp (0 classes)
 
-## VitifyCode-AgentApi (16 classes)
+## VitifyCode-AgentApi (17 classes)
 
 AgentApi < Object: The one object an agent's script talks to: ten selectors, each answering an `AgentResult`.
   inst: classSummaryOf: compile:in:category: contextFor:depth: diffSinceBaseline examplesFor: implementorsOf: privateBehaviorNamed: privateCompileProblem:in:source: privateLineAt:in: ... (+4)
@@ -48,8 +48,7 @@ AgentCodeMap < Object: Writes a short map of the code of some packages, for an a
   class: forPackages: maxLineSize
   inst: classLineFor: cut:to: extensionsOf: headingFor: ownMethodsOf: selectorLine:for: setPackageNames: summaryOf: text writeMethods:on: writePackageNamed:on:
 AgentErrorFrameFilter < Object: Reads the stack of an exception and keeps the frames of our own code: the project frames.
-  class: gtRootBaselineNames
-  inst: comesWithPharo: computeGtPackageNames frames gtPackageNames initialize isBasePackage: isLast:method: isProjectMethod: labelOf:method: lastMethod: maxFrames: nameOfClass: ... (+3)
+  inst: frames initialize isBasePackage: isLast:method: isProjectMethod: labelOf:method: lastMethod: maxFrames: nameOfClass: omittedProjectFrameCount readFrom: systemFrameCount
 AgentErrorSelectorHints < Object: What to look at when a message was not understood: the selectors the receiver's class does understand that are close to the one sent, and the classes that...
   class: maxHints
   inst: classesImplementing: closeTo:in: distanceFrom:to: filter filter:
@@ -57,7 +56,7 @@ AgentErrorSummary < Object: Turns an exception or a failed example into a short 
   class: fromExampleResult: fromException: maxFrames receiverTextLimit
   inst: actual asAgentText causeLine closeSelectors errorClassName exampleName expected frames implementorsElsewhere initialize messageText missingSelector notShownLine oneLine:upTo: ... (+10)
 AgentLookup < Object: Finds things in the image for `AgentApi`'s lookups and writes the answers: one instance per call.
-  inst: classNamed: classSummaryResultOf: closeClassNamesTo: contextResultFor:depth: examplesFor: examplesResultOf: gtPackageNames implementorsOf: implementorsResultOf: initialize ... (+13)
+  inst: classNamed: classSummaryResultOf: closeClassNamesTo: contextResultFor:depth: examplesFor: examplesResultOf: implementorsOf: implementorsResultOf: isProjectPackage: labelOf: ... (+10)
 AgentLookupClassSummary < Object: Writes the compact block that describes one class for an agent: its name, superclass, package, comment on one line, variables, subclasses, then the methods of...
   class: of:
   inst: commentLine headerLines lineCountOf: maxCommentSize maxCommentSize: maxNames methodLinesOf:titled: methodNamesOf:titled:upTo: setSubject: subject text textWithNames ... (+2)
@@ -67,6 +66,9 @@ AgentLookupPack < Object: Builds the context pack of one class: what `AgentApi>>
 AgentLookupSection < Object: One titled part of a context pack (`AgentLookupPack`): a title and the text under it.
   class: titled:text:
   inst: setTitle:text: text text: title writeOn:
+AgentProjectPackages < Object: The one rule for what is project code, as opposed to the code that comes with GT and Pharo.
+  class: default gtRootBaselineNames reset
+  inst: comesWithPharo: computeGtPackageNames gtPackageNames initialize isDistribution: isProject: rememberedNames
 AgentResult < Object: What every `AgentApi` call answers, and what the agent reads: a text, whether it is an error, and whether it was cut.
   class: error: maxTextSize notImplemented: sortedLines: text: truncationMark
   inst: beError initialize isError printOn: setText: text truncated
@@ -86,7 +88,7 @@ AgentTonelExport < Object: Writes the Tonel file of one class from the code in t
   class: directoryForBlock withDirectory:do:
   inst: classNamed: directory: exportClassNamed: exportClassNamed:package: exportMethod: methodsOf:select: nothingExported: sourceDirectoryFor: write:to: writeClass:in: writeExtensionsOf:by:in:
 
-## VitifyCode-AgentApi-Examples (9 classes)
+## VitifyCode-AgentApi-Examples (10 classes)
 
 AgentApiExamples < Object: Pins the public protocol of `AgentApi`: ten selectors and no more.
   inst: apiHasTenSelectors
@@ -100,6 +102,8 @@ AgentErrorSummaryExamples < Object: What a good error summary is: built from a c
   inst: * countsRemovedFrames erroringExampleSaysWhatWasRaised exampleResultKeepsTheExampleFrame failedAssertionHasExpectedAndActual fixtureFramesAreProjectFramesWithoutIceberg ... (+22)
 AgentFixtureExamples < Object: Pins the facts of the fixture in `VitifyCode-AgentApi-Fixtures`: the other examples assert on them, so they must not drift.
   inst: fixtureHasKnownImplementors fixtureHasKnownSenders fixtureHasOneErroringExample fixtureHasOneGreenExample fixtureHasOneRedExample fixtureHasSixClasses sampleCanvasAddsUp ... (+1)
+AgentProjectPackagesExamples < Object: What counts as project code, as opposed to the code that comes with GT and Pharo.
+  inst: answerIsRemembered fixtureIsProjectCode gtIsNotProjectCode lookupsAndErrorSummariesAskTheSameRule noPackageIsNotProjectCode pharoIsNotProjectCode projectBaselineIsProjectCode
 AgentResultExamples < Object: What every `AgentApi` call answers: text, whether it is an error, whether it was cut.
   inst: errorIsFlagged notImplementedNamesTheSelector shortTextIsKeptWhole sortedListIsDeterministic textIsCappedAtLimit truncatedFlagIsSet
 AgentScriptEvaluatorExamples < Object: What an agent gets back when it sends a script to `AgentScriptEvaluator`, the logic behind the MCP `evaluate` tool: the script's last value as an `AgentResult`.
