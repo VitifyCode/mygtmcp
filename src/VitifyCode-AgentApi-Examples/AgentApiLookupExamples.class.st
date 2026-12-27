@@ -25,6 +25,37 @@ AgentApiLookupExamples >> assertProjectLinesFirst: lines [
 	^ lines
 ]
 
+{ #category : 'examples - examples' }
+AgentApiLookupExamples >> classWithoutExamplesSaysSo [
+	"A class no gtExample refers to answers a count of zero and says why, and it is not an error"
+	<gtExample>
+	| result |
+	result := AgentFixture withScratchExamplesDo: [ :aClass | AgentApi new examplesFor: aClass name ].
+	self assert: result isError not.
+	self
+		assert: result text
+		equals: 'examples for ' , AgentFixture scratchClassName , ': 0 (no gtExample refers to it)'.
+	self assert: ((AgentApi new examplesFor: #AgentFixtureCanvsa) text beginsWith: 'no class named AgentFixtureCanvsa. Close names: AgentFixtureCanvas').
+	^ result
+]
+
+{ #category : 'examples - examples' }
+AgentApiLookupExamples >> examplesCoveringFixtureClass [
+	"The gtExamples that refer to AgentFixtureCanvas are listed, and nothing that is not a gtExample"
+	<gtExample>
+	| result lines |
+	result := AgentApi new examplesFor: #AgentFixtureCanvas.
+	self assert: result isError not.
+	lines := self methodLinesOf: result.
+	self assert: result text lines first equals: 'examples for AgentFixtureCanvas: ' , lines size printString.
+	self assert: (lines includes: 'AgentFixtureExamples>>sampleCanvasAddsUp').
+	lines do: [ :each |
+		self assert: ((self methodAt: each) hasPragmaNamed: #gtExample).
+		self assert: ((self methodAt: each) referencedClasses includes: AgentFixtureCanvas) ].
+	self assertProjectLinesFirst: lines.
+	^ result
+]
+
 { #category : 'examples - implementors' }
 AgentApiLookupExamples >> implementorsOfPolymorphicSelector [
 	"Every class of the fixture that implements area is listed, before any implementor from GT or Pharo"
