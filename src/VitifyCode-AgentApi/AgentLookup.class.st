@@ -48,6 +48,27 @@ AgentLookup >> closeClassNamesTo: aString [
 	^ (scored first: (scored size min: 5)) collect: [ :each | each key ] as: Array
 ]
 
+{ #category : 'queries' }
+AgentLookup >> examplesFor: aClass [
+	"The gtExample methods that refer to aClass by name, in the one order"
+	^ (self referencesTo: aClass) select: [ :each | each hasPragmaNamed: #gtExample ]
+]
+
+{ #category : 'answers' }
+AgentLookup >> examplesResultOf: aClassName [
+	"What AgentApi>>examplesFor: answers"
+	| class methods |
+	class := self classNamed: aClassName.
+	class ifNil: [ ^ self unknownClassResult: aClassName ].
+	methods := self examplesFor: class.
+	methods isEmpty ifTrue: [
+		^ AgentResult text: 'examples for ' , class name , ': 0 (no gtExample refers to it)' ].
+	^ self
+		resultTitled: 'examples for ' , class name
+		methods: methods
+		limit: methods size
+]
+
 { #category : 'private' }
 AgentLookup >> gtPackageNames [
 	"The names of the packages GT's own baseline loads, as GT lists them. Empty where GT cannot say."

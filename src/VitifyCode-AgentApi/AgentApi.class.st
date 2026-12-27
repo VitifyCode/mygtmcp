@@ -37,7 +37,8 @@ AgentApi >> diffSinceBaseline [
 
 { #category : 'looking up' }
 AgentApi >> examplesFor: aClassName [
-	^ AgentResult notImplemented: #examplesFor:
+	"The gtExamples that refer to the class, one Class>>selector line each under a header with the count, project packages first. A class without any says so."
+	^ AgentLookup new examplesResultOf: aClassName
 ]
 
 { #category : 'looking up' }
