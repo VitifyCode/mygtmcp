@@ -3,6 +3,7 @@ Turns an exception or a failed example into a short text an agent can act on: wh
 
 - `AgentErrorSummary fromException: anException` must be sent while the exception is being handled (inside the `on:do:` block): everything is read from the exception at that moment and kept as strings, so the summary holds no context, no receiver and nothing of the UI.
 - `errorClassName`, `messageText` and `receiverText` say what failed. The receiver's printString is cut to `receiverTextLimit` characters, on one line.
+- `frames` says where in our code: the project frames the error went through, innermost first, `maxFrames` at most. System frames are counted (`systemFrameCount`, `removedFrameCount`), not shown. `AgentErrorFrameFilter` reads the stack and defines what a project frame is.
 - `fromExampleResult:` and `asAgentText` are still the contract shell.
 "
 Class {
@@ -12,7 +13,10 @@ Class {
 		'source',
 		'errorClassName',
 		'messageText',
-		'receiverText'
+		'receiverText',
+		'frames',
+		'systemFrameCount',
+		'removedFrameCount'
 	],
 	#category : 'VitifyCode-AgentApi',
 	#package : 'VitifyCode-AgentApi'
@@ -27,6 +31,12 @@ AgentErrorSummary class >> fromExampleResult: anExampleResult [
 AgentErrorSummary class >> fromException: anException [
 	"Send this inside the handler block: the stack is gone once the handler returns"
 	^ self new setException: anException
+]
+
+{ #category : 'accessing' }
+AgentErrorSummary class >> maxFrames [
+	"Project frames kept, the nearest to the error"
+	^ 5
 ]
 
 { #category : 'accessing' }
@@ -46,12 +56,21 @@ AgentErrorSummary >> errorClassName [
 	^ errorClassName
 ]
 
+{ #category : 'accessing' }
+AgentErrorSummary >> frames [
+	"The frames of our own code the error went through, innermost first, maxFrames at most, as 'Class>>selector' or '[] in Class>>selector'. See AgentErrorFrameFilter>>isProjectMethod: for what our own code is."
+	^ frames
+]
+
 { #category : 'initialization' }
 AgentErrorSummary >> initialize [
 	super initialize.
 	errorClassName := ''.
 	messageText := ''.
-	receiverText := ''
+	receiverText := ''.
+	frames := #().
+	systemFrameCount := 0.
+	removedFrameCount := 0
 ]
 
 { #category : 'accessing' }
@@ -85,16 +104,39 @@ AgentErrorSummary >> receiverText [
 	^ receiverText
 ]
 
+{ #category : 'accessing' }
+AgentErrorSummary >> removedFrameCount [
+	"Frames of the stack that are not in frames: the system frames, and the project frames beyond maxFrames"
+	^ removedFrameCount
+]
+
 { #category : 'private' }
 AgentErrorSummary >> setException: anException [
 	errorClassName := anException class name asString.
 	messageText := self oneLine: (anException messageText ifNil: [ '' ]) asString upTo: 200.
 	receiverText := self
 		oneLine: (self printStringOf: ([ anException receiver ] on: Error do: [ :error | nil ]))
-		upTo: self class receiverTextLimit
+		upTo: self class receiverTextLimit.
+	self setFramesFrom: ([ anException signalerContext ] on: Error do: [ :error | nil ])
+]
+
+{ #category : 'private' }
+AgentErrorSummary >> setFramesFrom: aContext [
+	| filter |
+	filter := AgentErrorFrameFilter new maxFrames: self class maxFrames; yourself.
+	filter readFrom: aContext.
+	frames := filter frames.
+	systemFrameCount := filter systemFrameCount.
+	removedFrameCount := filter systemFrameCount + filter omittedProjectFrameCount
 ]
 
 { #category : 'private' }
 AgentErrorSummary >> setSource: anObject [
 	source := anObject
+]
+
+{ #category : 'accessing' }
+AgentErrorSummary >> systemFrameCount [
+	"Frames of the stack that are not our own code: Pharo and GT"
+	^ systemFrameCount
 ]
