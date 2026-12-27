@@ -36,7 +36,7 @@ AgentLookup >> classSummaryResultOf: aClassName [
 	| class |
 	class := self classNamed: aClassName.
 	class ifNil: [ ^ self unknownClassResult: aClassName ].
-	^ AgentResult text: (AgentLookupClassSummary of: class) text
+	^ AgentResult text: ((AgentLookupClassSummary of: class) textWithin: AgentResult maxTextSize)
 ]
 
 { #category : 'queries' }

@@ -2,6 +2,8 @@
 One titled part of a context pack (`AgentLookupPack`): a title and the text under it.
 
 It is written as a line `== title ==` followed by the text. A section whose text is empty is not written at all.
+
+The pack replaces the text with a shorter one (`text:`) when the whole does not fit.
 "
 Class {
 	#name : 'AgentLookupSection',
@@ -30,6 +32,12 @@ AgentLookupSection >> setTitle: aTitle text: aString [
 AgentLookupSection >> text [
 	"What is written under the title"
 	^ text
+]
+
+{ #category : 'accessing' }
+AgentLookupSection >> text: aString [
+	"Replace what is written under the title, to make the pack shorter"
+	text := aString
 ]
 
 { #category : 'accessing' }

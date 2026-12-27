@@ -2,12 +2,15 @@
 Writes the compact block that describes one class for an agent: its name, superclass, package, comment on one line, variables, subclasses, then the methods of each side, sorted, each with the number of lines of its source.
 
 `AgentLookupClassSummary of: aClass` makes one; `text` is the block. A comment longer than `maxCommentSize` is cut and says so. Lines that would be empty (no variables, no subclasses, no methods on a side) are left out.
+
+For a class too big for one answer there are two shorter blocks: `textWithNames` lists the method names of each side on one line, without line counts, and `textWithNamesUpTo:` lists only the first names. `textWithin:` answers the longest of the three that fits and ends with a line that says what was cut.
 "
 Class {
 	#name : 'AgentLookupClassSummary',
 	#superclass : 'Object',
 	#instVars : [
-		'subject'
+		'subject',
+		'maxCommentSize'
 	],
 	#category : 'VitifyCode-AgentApi',
 	#package : 'VitifyCode-AgentApi'
@@ -64,8 +67,20 @@ AgentLookupClassSummary >> lineCountOf: aMethod [
 
 { #category : 'accessing' }
 AgentLookupClassSummary >> maxCommentSize [
-	"Characters of the class comment a summary keeps"
-	^ 400
+	"Characters of the class comment a summary keeps: 400 unless told otherwise"
+	^ maxCommentSize ifNil: [ 400 ]
+]
+
+{ #category : 'accessing' }
+AgentLookupClassSummary >> maxCommentSize: anInteger [
+	"Keep that many characters of the class comment"
+	maxCommentSize := anInteger
+]
+
+{ #category : 'accessing' }
+AgentLookupClassSummary >> maxNames [
+	"How many method names of each side the shortest block keeps"
+	^ 60
 ]
 
 { #category : 'writing' }
@@ -77,6 +92,18 @@ AgentLookupClassSummary >> methodLinesOf: aBehavior titled: aTitle [
 	^ {aTitle , ' (' , selectors size printString , '):'}
 		, (selectors collect: [ :each |
 			'  ' , each , ' (' , (self lineCountOf: aBehavior >> each asSymbol) , ')' ])
+]
+
+{ #category : 'writing' }
+AgentLookupClassSummary >> methodNamesOf: aBehavior titled: aTitle upTo: anInteger [
+	"One line with the count and the method names, at most anInteger of them; nothing for a side without methods"
+	| selectors |
+	selectors := AgentResult sortedLines: aBehavior selectors.
+	selectors isEmpty ifTrue: [ ^ #() ].
+	selectors size <= anInteger ifTrue: [
+		^ {aTitle , ' (' , selectors size printString , '), names only: ' , (' ' join: selectors)} ].
+	^ {aTitle , ' (' , selectors size printString , '), first ' , anInteger printString , ' names: '
+		, (' ' join: (selectors first: anInteger))}
 ]
 
 { #category : 'private' }
@@ -96,4 +123,31 @@ AgentLookupClassSummary >> text [
 	^ String lf join: self headerLines asArray
 		, (self methodLinesOf: subject class titled: 'class methods')
 		, (self methodLinesOf: subject titled: 'instance methods')
+]
+
+{ #category : 'writing' }
+AgentLookupClassSummary >> textWithNames [
+	"The block with the method names of each side on one line, without line counts"
+	^ self textWithNamesUpTo: SmallInteger maxVal
+]
+
+{ #category : 'writing' }
+AgentLookupClassSummary >> textWithNamesUpTo: anInteger [
+	"The block with at most anInteger method names of each side on one line"
+	^ String lf join: self headerLines asArray
+		, (self methodNamesOf: subject class titled: 'class methods' upTo: anInteger)
+		, (self methodNamesOf: subject titled: 'instance methods' upTo: anInteger)
+]
+
+{ #category : 'writing' }
+AgentLookupClassSummary >> textWithin: anInteger [
+	"The longest block that fits in anInteger characters: with line counts, else names only, else the first names. A shorter block ends with a line that says what was cut."
+	| candidate |
+	candidate := self text.
+	candidate size <= anInteger ifTrue: [ ^ candidate ].
+	candidate := self textWithNames , String lf , '[cut to fit ' , anInteger printString
+		, ' characters: method names only, no line counts]'.
+	candidate size <= anInteger ifTrue: [ ^ candidate ].
+	^ (self textWithNamesUpTo: self maxNames) , String lf , '[cut to fit ' , anInteger printString
+		, ' characters: the first ' , self maxNames printString , ' method names of each side only]'
 ]

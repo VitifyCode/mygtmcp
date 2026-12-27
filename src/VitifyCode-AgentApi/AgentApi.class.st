@@ -17,7 +17,7 @@ Class {
 
 { #category : 'looking up' }
 AgentApi >> classSummaryOf: aClassName [
-	"One compact block for the class: superclass, package, comment, variables, subclasses, and the methods of each side with their line counts. An unknown class answers the close class names."
+	"One compact block for the class: superclass, package, comment, variables, subclasses, and the methods of each side with their line counts. A class too big for one answer lists method names only and says so. An unknown class answers the close class names."
 	^ AgentLookup new classSummaryResultOf: aClassName
 ]
 
@@ -28,7 +28,7 @@ AgentApi >> compile: aSourceString in: aClassName category: aCategoryName [
 
 { #category : 'looking up' }
 AgentApi >> contextFor: aClassName depth: anInteger [
-	"The context pack of the class in one answer: its summary and source, who refers to it, who sends its selectors, its examples and its collaborators. Depth 1 names the collaborators, depth 2 adds their summaries, depth 3 those of their collaborators (AgentLookupPack)."
+	"The context pack of the class in one answer: its summary and source, who refers to it, who sends its selectors, its examples and its collaborators. Depth 1 names the collaborators, depth 2 adds their summaries, depth 3 those of their collaborators. A pack too big for one answer is shortened, far collaborators and method source first, and ends with what was cut (AgentLookupPack)."
 	^ AgentLookup new contextResultFor: aClassName depth: anInteger
 ]
 
