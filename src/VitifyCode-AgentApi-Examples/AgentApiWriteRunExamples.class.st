@@ -10,6 +10,33 @@ Class {
 	#package : 'VitifyCode-AgentApi-Examples'
 }
 
+{ #category : 'examples - run many' }
+AgentApiWriteRunExamples >> allGreenRunIsOneLine [
+	"When every example passes the answer is the counts alone, and not an error"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		| result |
+		aClass removeSelector: #redExample.
+		aClass removeSelector: #erroringExample.
+		result := AgentApi new runExamplesIn: aClass name.
+		self assert: result isError not.
+		self assert: result text equals: '1 example in AgentFixtureScratchExamples: 1 green, 0 red, 0 error'.
+		result ]
+]
+
+{ #category : 'examples - run many' }
+AgentApiWriteRunExamples >> classRunCountsGreenRedError [
+	"A class name runs the examples of that class"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		| result |
+		result := AgentApi new runExamplesIn: aClass name.
+		self assert: result isError.
+		self assert: result text lines first equals: '3 examples in AgentFixtureScratchExamples: 1 green, 1 red, 1 error'.
+		self assert: result text lines size equals: 5.
+		result ]
+]
+
 { #category : 'examples - compile' }
 AgentApiWriteRunExamples >> compilesNewMethod [
 	"A new method is installed in the class and the category asked for, and the answer names it"
@@ -83,6 +110,37 @@ AgentApiWriteRunExamples >> greenExampleAnswersPass [
 		self assert: result isError not.
 		self assert: (result text beginsWith: 'pass AgentFixtureScratchExamples>>greenExample').
 		self assert: result text lines size equals: 1.
+		result ]
+]
+
+{ #category : 'examples - run many' }
+AgentApiWriteRunExamples >> packageRunCountsGreenRedError [
+	"A package name runs the examples of its classes; the first line is the counts"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		| result |
+		result := AgentApi new runExamplesIn: AgentFixture scratchPackageName.
+		self assert: result class equals: AgentResult.
+		self assert: result isError.
+		self assert: result text lines first equals: '3 examples in VitifyCode-AgentApi-Scratch: 1 green, 1 red, 1 error'.
+		result ]
+]
+
+{ #category : 'examples - run many' }
+AgentApiWriteRunExamples >> packageRunListsOnlyFailures [
+	"After the counts come the red and the erroring examples, sorted by name, each as runExample:in: answers it; the green ones are not listed"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		| api result lines |
+		api := AgentApi new.
+		result := api runExamplesIn: AgentFixture scratchPackageName.
+		lines := result text lines.
+		self assert: (result text includesSubstring: 'greenExample') not.
+		self assert: lines size equals: 5.
+		self assert: ((lines at: 2) beginsWith: 'error AgentFixtureScratchExamples>>erroringExample').
+		self assert: ((lines at: 4) beginsWith: 'fail AgentFixtureScratchExamples>>redExample').
+		self assert: (result text includesSubstring: (api runExample: #redExample in: aClass name) text).
+		self assert: (result text includesSubstring: (api runExample: #erroringExample in: aClass name) text).
 		result ]
 ]
 
@@ -175,6 +233,17 @@ AgentApiWriteRunExamples >> unknownClassIsAnError [
 	self assert: result class equals: AgentResult.
 	self assert: result isError.
 	self assert: result text equals: 'unknown class: AgentFixtureNoSuchClass'.
+	^ result
+]
+
+{ #category : 'examples - run many' }
+AgentApiWriteRunExamples >> unknownClassOrPackageIsAnError [
+	"A name that is neither a class nor a package is an answer"
+	<gtExample>
+	| result |
+	result := AgentApi new runExamplesIn: 'AgentFixtureNoSuchThing'.
+	self assert: result isError.
+	self assert: result text equals: 'unknown class or package: AgentFixtureNoSuchThing'.
 	^ result
 ]
 
