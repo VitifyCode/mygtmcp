@@ -39,6 +39,81 @@ AgentApiLookupExamples >> classWithoutExamplesSaysSo [
 	^ result
 ]
 
+{ #category : 'examples - context' }
+AgentApiLookupExamples >> contextDepthMustBePositive [
+	"A depth that is not a positive integer is an error that says so; an unknown class answers the close names"
+	<gtExample>
+	| result |
+	result := AgentApi new contextFor: #AgentFixtureCanvas depth: 0.
+	self assert: result isError.
+	self assert: (result text includesSubstring: 'depth must be a positive integer').
+	self assert: (AgentApi new contextFor: #AgentFixtureCanvas depth: 'two') isError.
+	result := AgentApi new contextFor: #AgentFixtureCanvsa depth: 1.
+	self assert: result isError not.
+	self assert: (result text beginsWith: 'no class named AgentFixtureCanvsa. Close names: AgentFixtureCanvas').
+	^ result
+]
+
+{ #category : 'examples - context' }
+AgentApiLookupExamples >> depthOneHasClassAndSenders [
+	"One call answers the class, its source, who refers to it and who sends its selectors, the likely callers first"
+	<gtExample>
+	| result lines senders count class |
+	result := AgentApi new contextFor: #AgentFixtureCircle depth: 1.
+	self assert: result isError not.
+	self assert: result truncated not.
+	lines := result text lines.
+	self assert: lines first equals: 'context for AgentFixtureCircle, depth 1'.
+	class := self linesOfSection: 'class ==' in: result.
+	self assert: class first equals: 'AgentFixtureCircle'.
+	self assert: (class includes: 'superclass: AgentFixtureShape').
+	self assert: (class includes: 'instance variables: radius').
+	self assert: (lines includes: '== methods (4) ==').
+	self assert: (result text includesSubstring: 'AgentFixtureCircle>>area' , String lf , 'area' , String lf , String tab , '^ Float pi * radius * radius').
+	self assert: (result text includesSubstring: 'AgentFixtureCircle class>>radius:' , String lf , 'radius: aNumber').
+	self assert: ((self linesOfSection: 'referenced by' in: result) includes: 'AgentFixtureCanvas class>>sample').
+	senders := self linesOfSection: 'senders of its selectors' in: result.
+	count := (self methodLinesOf: (AgentApi new sendersOf: #area limit: 1000)) size.
+	self
+		assert: (senders detect: [ :each | each beginsWith: 'area (' ])
+		equals: 'area (' , count printString , '): AgentFixtureCanvas>>largest, AgentFixtureCanvas>>totalArea, AgentFixtureShape>>describe and ' , (count - 3) printString , ' more'.
+	self assert: (senders anySatisfy: [ :each | each beginsWith: 'radius: (' ]).
+	self assert: (lines includes: 'uses: AgentFixtureShape, Float').
+	self assert: ((lines detect: [ :each | each beginsWith: 'used by: ' ]) includesSubstring: 'AgentFixtureCanvas').
+	self assert: (lines includes: 'subclasses: AgentFixtureCircle, AgentFixtureSquare') not.
+	^ result
+]
+
+{ #category : 'examples - context' }
+AgentApiLookupExamples >> depthTwoAddsCollaborators [
+	"Depth 1 names the collaborators; depth 2 adds the summary of each one in a project package; depth 3 goes one step further"
+	<gtExample>
+	| one two three near |
+	one := AgentApi new contextFor: #AgentFixtureCanvas depth: 1.
+	two := AgentApi new contextFor: #AgentFixtureCanvas depth: 2.
+	three := AgentApi new contextFor: #AgentFixtureCanvas depth: 3.
+	self assert: two isError not.
+	self assert: two truncated not.
+	self assert: two text lines first equals: 'context for AgentFixtureCanvas, depth 2'.
+	self assert: (one text lines includes: 'uses: AgentFixtureCircle, AgentFixtureSquare, OrderedCollection').
+	self assert: (two text lines includes: 'uses: AgentFixtureCircle, AgentFixtureSquare, OrderedCollection').
+	self assert: (self linesOfSection: 'collaborators at distance 1' in: one) isEmpty.
+	self assert: (one text lines includes: 'instance variables: radius') not.
+	near := self linesOfSection: 'collaborators at distance 1' in: two.
+	self assert: (near includes: 'AgentFixtureCircle').
+	self assert: (near includes: 'instance variables: radius').
+	self assert: (near includes: 'AgentFixtureSquare').
+	self assert: (near includes: 'instance variables: side').
+	self assert: (near includes: 'superclass: AgentFixtureShape').
+	self assert: (near includes: '  area (2 lines)').
+	self assert: (near includes: 'OrderedCollection') not.
+	self assert: (two text lines includes: 'superclass: SequenceableCollection') not.
+	self assert: (two text lines includes: 'subclasses: AgentFixtureCircle, AgentFixtureSquare') not.
+	self assert: ((self linesOfSection: 'collaborators at distance 2' in: three) includes: 'subclasses: AgentFixtureCircle, AgentFixtureSquare').
+	self assert: (self linesOfSection: 'collaborators at distance 1' in: three) equals: near.
+	^ two
+]
+
 { #category : 'examples - examples' }
 AgentApiLookupExamples >> examplesCoveringFixtureClass [
 	"The gtExamples that refer to AgentFixtureCanvas are listed, and nothing that is not a gtExample"
@@ -93,6 +168,18 @@ AgentApiLookupExamples >> isProjectLine: aLine [
 ]
 
 { #category : 'asserting' }
+AgentApiLookupExamples >> linesOfSection: aTitle in: aResult [
+	"The lines of a context pack under the section whose title starts with aTitle, up to the next section"
+	| lines start end |
+	lines := aResult text lines.
+	start := lines detectIndex: [ :each | each beginsWith: '== ' , aTitle ] ifNone: [ ^ #() ].
+	end := (start + 1 to: lines size)
+		detect: [ :index | (lines at: index) beginsWith: '== ' ]
+		ifNone: [ lines size + 1 ].
+	^ (lines copyFrom: start + 1 to: end - 1) asArray
+]
+
+{ #category : 'asserting' }
 AgentApiLookupExamples >> methodAt: aLine [
 	"The method a Class>>selector line names"
 	| index className selector class |
@@ -109,6 +196,21 @@ AgentApiLookupExamples >> methodAt: aLine [
 AgentApiLookupExamples >> methodLinesOf: aResult [
 	"The lines after the header"
 	^ aResult text lines allButFirst
+]
+
+{ #category : 'examples - context' }
+AgentApiLookupExamples >> packListsExamples [
+	"The pack lists the gtExamples that refer to the class, the same ones examplesFor: answers, and says so when there are none"
+	<gtExample>
+	| result examples none |
+	result := AgentApi new contextFor: #AgentFixtureCanvas depth: 1.
+	examples := self linesOfSection: 'examples (' in: result.
+	self assert: (examples includes: 'AgentFixtureExamples>>sampleCanvasAddsUp').
+	self assert: examples equals: (self methodLinesOf: (AgentApi new examplesFor: #AgentFixtureCanvas)) asArray.
+	self assert: (result text lines includes: '== examples (' , examples size printString , ') ==').
+	none := AgentFixture withScratchExamplesDo: [ :aClass | AgentApi new contextFor: aClass name depth: 1 ].
+	self assert: (self linesOfSection: 'examples (0)' in: none) equals: #('none: no gtExample refers to it').
+	^ result
 ]
 
 { #category : 'examples - senders' }
