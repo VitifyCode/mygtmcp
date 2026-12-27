@@ -35,10 +35,10 @@ GtHome (extension)
 
 ## MyGtMcp (0 classes)
 
-## VitifyCode-AgentApi (4 classes)
+## VitifyCode-AgentApi (5 classes)
 
 AgentApi < Object: The one object an agent's script talks to: ten selectors, each answering an `AgentResult`.
-  inst: classSummaryOf: compile:in:category: contextFor:depth: diffSinceBaseline examplesFor: implementorsOf: referencesTo: runExample:in: runExamplesIn: sendersOf:limit:
+  inst: classSummaryOf: compile:in:category: contextFor:depth: diffSinceBaseline examplesFor: implementorsOf: privateBehaviorNamed: privateCompileProblem:in:source: privateLineAt:in: ... (+4)
 AgentCodeMap < Object: Writes a short map of the code of some packages, for an agent to read before anything else: `(AgentCodeMap forPackages: #('VitifyCode-AgentApi')) text`.
   class: forPackages: maxLineSize
   inst: classLineFor: cut:to: extensionsOf: headingFor: ownMethodsOf: selectorLine:for: setPackageNames: summaryOf: text writeMethods:on: writePackageNamed:on:
@@ -48,11 +48,16 @@ AgentErrorSummary < Object: Turns an exception or a failed example into a short 
 AgentResult < Object: What every `AgentApi` call answers, and what the agent reads: a text, whether it is an error, and whether it was cut.
   class: error: maxTextSize notImplemented: sortedLines: text: truncationMark
   inst: beError initialize isError printOn: setText: text truncated
+AgentTonelExport < Object: Writes the Tonel file of one class from the code in the image, so the files under `src/` are never behind the image: `AgentTonelExport new exportClassNamed:...
+  class: directoryForBlock withDirectory:do:
+  inst: classNamed: directory: exportClassNamed: exportClassNamed:package: exportMethod: methodsOf:select: nothingExported: sourceDirectoryFor: write:to: writeClass:in: writeExtensionsOf:by:in:
 
-## VitifyCode-AgentApi-Examples (5 classes)
+## VitifyCode-AgentApi-Examples (7 classes)
 
 AgentApiExamples < Object: One example per `AgentApi` selector.
-  inst: apiHasTenSelectors assertShell:selector: classSummaryOfIsAShell compileInCategoryIsAShell contextForDepthIsAShell diffSinceBaselineIsAShell examplesForIsAShell ... (+5)
+  inst: apiHasTenSelectors assertShell:selector: classSummaryOfIsAShell contextForDepthIsAShell diffSinceBaselineIsAShell examplesForIsAShell implementorsOfIsAShell referencesToIsAShell ... (+3)
+AgentApiWriteRunExamples < Object: The changing and running half of `AgentApi`: `compile:in:category:`, `runExample:in:`, `runExamplesIn:` and `diffSinceBaseline`.
+  inst: compilesNewMethod compilesOnTheClassSide emptyCategoryKeepsTheProtocol replacesExistingMethod syntaxErrorAnswersLineAndReason undeclaredVariableIsAnError unknownClassIsAnError
 AgentCodeMapExamples < Object: What `AgentCodeMap` writes for a list of packages: one line per class, its selectors under it, the same text every time.
   inst: classLinesOf: fixtureMapText mapHasOneLinePerClass mapIsDeterministic mapIsShortForTheFixture mapListsExtensions mapListsSelectors mapNamesThePackage unknownPackageIsALineNotAnError
 AgentErrorSummaryExamples < Object: The seam for turning an exception or a failed example into a short text an agent can act on.
@@ -61,6 +66,8 @@ AgentFixtureExamples < Object: Pins the facts of the fixture in `VitifyCode-Agen
   inst: fixtureHasKnownImplementors fixtureHasKnownSenders fixtureHasOneErroringExample fixtureHasOneGreenExample fixtureHasOneRedExample fixtureHasSixClasses sampleCanvasAddsUp ... (+1)
 AgentResultExamples < Object: What every `AgentApi` call answers: text, whether it is an error, whether it was cut.
   inst: errorIsFlagged notImplementedNamesTheSelector shortTextIsKeptWhole sortedListIsDeterministic textIsCappedAtLimit truncatedFlagIsSet
+AgentTonelExportExamples < Object: What `AgentTonelExport` writes: the Tonel file of one class, from the code in the image, so that the files an agent reads are never behind the image.
+  inst: compileThroughApiRewritesTonelFile compiledMethodAppearsInTonelFile directoryCanBeSetForABlock emptyExtensionFileIsRemoved exportTouchesOnlyChangedClass ... (+8)
 
 ## VitifyCode-AgentApi-Fixtures (6 classes)
 
