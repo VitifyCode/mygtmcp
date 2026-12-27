@@ -42,7 +42,8 @@ AgentApi >> examplesFor: aClassName [
 
 { #category : 'looking up' }
 AgentApi >> implementorsOf: aSelector [
-	^ AgentResult notImplemented: #implementorsOf:
+	"The methods named aSelector, one Class>>selector line per implementing class under a header with the count, project packages first"
+	^ AgentLookup new implementorsResultOf: aSelector
 ]
 
 { #category : 'looking up' }

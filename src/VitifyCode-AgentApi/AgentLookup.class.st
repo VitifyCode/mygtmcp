@@ -28,6 +28,29 @@ AgentLookup >> gtPackageNames [
 			do: [ :error | error return: Set new ] ]
 ]
 
+{ #category : 'queries' }
+AgentLookup >> implementorsOf: aSelector [
+	"The methods named aSelector, one per implementing class, in the one order"
+	| symbol found |
+	symbol := self selectorNamed: aSelector.
+	symbol ifNil: [ ^ #() ].
+	found := OrderedCollection new.
+	Smalltalk globals allBehaviorsDo: [ :each |
+		(each includesSelector: symbol) ifTrue: [ found add: each >> symbol ] ].
+	^ self sortedMethods: found
+]
+
+{ #category : 'answers' }
+AgentLookup >> implementorsResultOf: aSelector [
+	"What AgentApi>>implementorsOf: answers"
+	| methods |
+	methods := self implementorsOf: aSelector.
+	^ self
+		resultTitled: 'implementors of #' , aSelector asString
+		methods: methods
+		limit: (methods size max: 1)
+]
+
 { #category : 'initialization' }
 AgentLookup >> initialize [
 	super initialize.
