@@ -28,27 +28,3 @@ AgentApiExamples >> apiHasTenSelectors [
 	self assert: selectors equals: #(#classSummaryOf: #compile:in:category: #contextFor:depth: #diffSinceBaseline #examplesFor: #implementorsOf: #referencesTo: #runExample:in: #runExamplesIn: #sendersOf:limit:).
 	^ selectors
 ]
-
-{ #category : 'examples' }
-AgentApiExamples >> compileInCategoryIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new compile: 'answer ^ 42' in: #AgentFixtureCanvas category: 'accessing') selector: #compile:in:category:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> diffSinceBaselineIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new diffSinceBaseline) selector: #diffSinceBaseline
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> runExampleInIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new runExample: #sampleCanvasAddsUp in: #AgentFixtureExamples) selector: #runExample:in:
-]
-
-{ #category : 'examples' }
-AgentApiExamples >> runExamplesInIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new runExamplesIn: #AgentFixtureExamples) selector: #runExamplesIn:
-]
