@@ -45,5 +45,5 @@ Being careful in the wrong place wastes everyone's time. Inside an image started
 
 - For a moment during `start`, between GT starting its HTTP server and our class starting it again on loopback, the port is open on every interface. Closing that would mean copying `GtLMcpServer >> start`.
 - The server listens on IPv4 only.
-- `evaluate` has no timeout: a script that loops forever takes the server down until the image is restarted. It also gives no answer at all for a `Halt` or a `Warning`.
+- `evaluate` stops a script at the server's `evaluateTimeout` (twenty minutes unless set), but a blocking primitive or FFI call cannot be stopped: the whole image waits until it returns. `AgentScriptEvaluator`'s class comment lists what else gets past the timeout.
 - There is no log of what was evaluated.
