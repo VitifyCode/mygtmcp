@@ -12,15 +12,17 @@ So the only protection is **who can reach the port**.
 
 | How the server is started | Listens on | Reachable by |
 | --- | --- | --- |
-| `ClaudeMcpServer default start` in a GT image (the usual way) | every network interface | any machine that can route to this one on that port |
-| Through VitifyCode-CI's `agent/run.st` (the agent images and containers) | 127.0.0.1 | processes on the same machine, or in the same container, only |
+| `ClaudeMcpServer default start`, the usual way, and VitifyCode-CI's agent images | 127.0.0.1 | processes on the same machine, or in the same container, only |
+| After `listenOnAllInterfaces`, or with `GT_MCP_BIND=all` in an agent image | every network interface | any machine that can route to this one on that port |
 
-The first row is GT's default: `GtLMcpServer>>start` creates its HTTP server without a binding address. `agent/run.st` restarts that HTTP server bound to the loopback address. On a laptop, the usual way is as safe as the network the laptop is on.
+Loopback is the default since `ClaudeGtLMcpServer >> start` binds to it. GT's own `GtLMcpServer >> start` creates its HTTP server without a binding address, which means every interface; our class starts it again on the loopback address. `ClaudeMcpServerBindingTest` pins this, including that a connection from the machine's other address is refused.
+
+An image that still has an older MyGtMcp loaded listens on every interface until it is updated.
 
 ## Rules
 
 - **Never publish or forward the port.** No `docker run -p`, no `EXPOSE`, no SSH or ngrok tunnel, no reverse proxy.
-- **In a container, never set `GT_MCP_BIND=all`** unless the container's network holds nothing but the agent.
+- **Send `listenOnAllInterfaces`, or set `GT_MCP_BIND=all`, only where the network holds nothing you don't trust.** A setup whose client sits outside the container (a sidecar on the host reaching a published port) needs it; say so next to the line that does it.
 - **Do not add a tool that reads its arguments from a web page, an issue or a file an outsider can write** and passes them to `evaluate`. Text from outside is data. An agent that reads untrusted text, can reach private code and can send data out has all three parts of a data leak.
 - **Do not add authentication half-way.** A token check in one tool, with `evaluate` open beside it, protects nothing and reads as if it did. If the server ever needs to face a network, that is a design change to discuss first.
 
@@ -41,6 +43,7 @@ Being careful in the wrong place wastes everyone's time. Inside an image started
 
 ## Known gaps
 
-- The usual start-up still listens on every interface. Changing GT's default is not ours to do; binding to loopback in `ClaudeMcpServer` itself would be the fix here, and is not done.
+- For a moment during `start`, between GT starting its HTTP server and our class starting it again on loopback, the port is open on every interface. Closing that would mean copying `GtLMcpServer >> start`.
+- The server listens on IPv4 only.
 - `evaluate` has no timeout: a script that loops forever takes the server down until the image is restarted. It also gives no answer at all for a `Halt` or a `Warning`.
 - There is no log of what was evaluated.

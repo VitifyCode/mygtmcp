@@ -658,6 +658,24 @@ ClaudeMcpServer >> parsedHistory [
 ]
 
 { #category : 'accessing' }
+ClaudeMcpServer >> listenOnAllInterfaces [
+	"By default the server listens on the loopback address: only processes on this
+	 machine can reach it. Send this before start when the client is on another machine
+	 or outside the container. Anyone who can reach the port can then execute code here."
+	server listenOnAllInterfaces
+]
+
+{ #category : 'accessing' }
+ClaudeMcpServer >> listenOnLoopbackOnly [
+	server listenOnLoopbackOnly
+]
+
+{ #category : 'testing' }
+ClaudeMcpServer >> listensOnLoopbackOnly [
+	^ server listensOnLoopbackOnly
+]
+
+{ #category : 'accessing' }
 ClaudeMcpServer >> port [
 	^ server port
 ]

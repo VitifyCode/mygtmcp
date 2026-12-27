@@ -6,7 +6,7 @@ This repo has two layers. Read this before changing either.
 
 | Layer | Package | State |
 | --- | --- | --- |
-| The MCP server | `Claude-MCP` | In use. `ClaudeMcpServer` exposes thirteen tools over HTTP (`evaluate`, `getMethodSource`, `getReferences`, `getImplementors`, `defineMethod`, ...), built on GT's `GtLMcpServer`. |
+| The MCP server | `Claude-MCP` | In use. `ClaudeMcpServer` exposes thirteen tools over HTTP (`evaluate`, `getMethodSource`, `getReferences`, `getImplementors`, `defineMethod`, ...), built on GT's `GtLMcpServer`. It listens on 127.0.0.1 unless told otherwise. |
 | The agent API | `VitifyCode-AgentApi` | Contracts only. Nothing calls it yet. |
 
 The agent API exists because exploring code through the MCP tools takes many small calls: one for the senders, one per sender's source, one for each class. The plan is that an agent sends one script to `evaluate`, the script talks to one object, `AgentApi`, and one answer comes back.
