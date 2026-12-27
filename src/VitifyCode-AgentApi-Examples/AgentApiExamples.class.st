@@ -30,12 +30,6 @@ AgentApiExamples >> apiHasTenSelectors [
 ]
 
 { #category : 'examples' }
-AgentApiExamples >> classSummaryOfIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new classSummaryOf: #AgentFixtureCanvas) selector: #classSummaryOf:
-]
-
-{ #category : 'examples' }
 AgentApiExamples >> compileInCategoryIsAShell [
 	<gtExample>
 	^ self assertShell: (AgentApi new compile: 'answer ^ 42' in: #AgentFixtureCanvas category: 'accessing') selector: #compile:in:category:

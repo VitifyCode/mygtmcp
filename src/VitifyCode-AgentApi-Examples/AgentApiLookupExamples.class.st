@@ -226,3 +226,65 @@ AgentApiLookupExamples >> sendersRespectLimit [
 	self assert: result truncated not.
 	^ result
 ]
+
+{ #category : 'examples - class summary' }
+AgentApiLookupExamples >> summaryHasSuperclassAndIvars [
+	"The block starts with the class name, then its superclass, package, instance variables and subclasses"
+	<gtExample>
+	| result lines |
+	result := AgentApi new classSummaryOf: #AgentFixtureCircle.
+	self assert: result isError not.
+	lines := result text lines.
+	self assert: lines first equals: 'AgentFixtureCircle'.
+	self assert: (lines includes: 'superclass: AgentFixtureShape').
+	self assert: (lines includes: 'package: VitifyCode-AgentApi-Fixtures').
+	self assert: (lines includes: 'instance variables: radius').
+	self assert: (lines noneSatisfy: [ :each | each beginsWith: 'subclasses:' ]).
+	lines := (AgentApi new classSummaryOf: 'AgentFixtureShape') text lines.
+	self assert: (lines includes: 'superclass: Object').
+	self assert: (lines includes: 'subclasses: AgentFixtureCircle, AgentFixtureSquare').
+	self assert: (lines noneSatisfy: [ :each | each beginsWith: 'instance variables:' ]).
+	self assert: ((AgentApi new classSummaryOf: #AgentFixtureCircel) text beginsWith: 'no class named AgentFixtureCircel. Close names: AgentFixtureCircle').
+	^ result
+]
+
+{ #category : 'examples - class summary' }
+AgentApiLookupExamples >> summaryIncludesClassComment [
+	"The comment is in the block on one line; a long one is cut and says so; a class without one says none"
+	<gtExample>
+	| result lines scratch |
+	result := AgentApi new classSummaryOf: #AgentFixtureCircle.
+	self assert: (result text lines includes: 'comment: A circle. One of the three implementors of `area`.').
+	lines := (AgentApi new classSummaryOf: #AgentFixtureCanvas) text lines.
+	self assert: (lines anySatisfy: [ :each |
+		(each beginsWith: 'comment: Holds shapes.') and: [ each endsWith: '`AgentFixtureCircle` and `AgentFixtureSquare`.' ] ]).
+	scratch := AgentFixture withScratchExamplesDo: [ :aClass |
+		| without |
+		without := (AgentApi new classSummaryOf: aClass name) text.
+		aClass comment: (String new: 1000 withAll: $x).
+		{without. (AgentApi new classSummaryOf: aClass name) text} ].
+	self assert: (scratch first lines includes: 'comment: none').
+	self assert: (scratch last lines includes: 'comment: ' , (String new: 400 withAll: $x) , ' [comment cut: 400 of 1000 characters]').
+	^ result
+]
+
+{ #category : 'examples - class summary' }
+AgentApiLookupExamples >> summaryListsMethodsWithLineCounts [
+	"Each side lists its methods sorted, each with the number of lines of its source"
+	<gtExample>
+	| result lines start |
+	result := AgentApi new classSummaryOf: #AgentFixtureCanvas.
+	self assert: result isError not.
+	lines := result text lines.
+	self assert: (lines includes: 'instance variables: shapes').
+	start := lines indexOf: 'class methods (1):'.
+	self assert: start > 0.
+	self assert: (lines at: start + 1) equals: '  sample (6 lines)'.
+	self assert: (lines at: start + 2) equals: 'instance methods (5):'.
+	self
+		assert: (lines copyFrom: start + 3 to: lines size) asArray
+		equals: (#(#add: #initialize #largest #shapes #totalArea) collect: [ :each |
+			'  ' , each , ' (' , (AgentFixtureCanvas >> each) sourceCode lineCount printString , ' lines)' ]).
+	self assert: lines last equals: '  totalArea (2 lines)'.
+	^ result
+]
