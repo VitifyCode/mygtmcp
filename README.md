@@ -44,3 +44,15 @@ codex mcp add gtmcp --url http://localhost:3030/mcp
 ## Warning
 
 This launches an MCP server on a port and gives arbitrary code execution like evaluate to whoever is using it, without any authorization or authentication.
+
+The server listens on the loopback address (127.0.0.1) only, so only processes on the same machine can reach it. Claude Code and Codex on that machine connect to `localhost` as before.
+
+If the client is on another machine, or outside the container the image runs in (a published Docker port, for instance), opt in before starting:
+
+```st
+ClaudeMcpServer default
+	listenOnAllInterfaces;
+	start
+```
+
+Anyone who can reach the port can then execute code in the image, so do this only on a network you control.
