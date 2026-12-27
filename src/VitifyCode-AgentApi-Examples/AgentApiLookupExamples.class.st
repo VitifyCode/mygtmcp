@@ -131,6 +131,20 @@ AgentApiLookupExamples >> examplesCoveringFixtureClass [
 	^ result
 ]
 
+{ #category : 'examples - context' }
+AgentApiLookupExamples >> examplesDoNotCountAsCollaborators [
+	"A class whose examples or tests refer to the subject is listed under examples, not summarised as a collaborator: however many examples are written about a class, its pack keeps its room for the code it works with"
+	<gtExample>
+	| pack near |
+	pack := AgentApi new contextFor: #AgentFixtureCanvas depth: 2.
+	near := self linesOfSection: 'collaborators at distance 1' in: pack.
+	self assert: (near includes: 'AgentFixtureCircle').
+	self assert: (near includes: 'AgentFixtureExamples') not.
+	self assert: (near includes: 'AgentApiLookupExamples') not.
+	self assert: ((self linesOfSection: 'examples' in: pack) includes: 'AgentFixtureExamples>>sampleCanvasAddsUp').
+	^ pack
+]
+
 { #category : 'examples - size budget' }
 AgentApiLookupExamples >> farCollaboratorsAreCutBeforeNearOnes [
 	"Whatever the budget, the pack fits it, and no summary at distance 1 is cut while one at distance 2 is left"
