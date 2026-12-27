@@ -139,12 +139,17 @@ ClaudeMcpEvaluateToolTest >> testSyntaxErrorAnswersTheLine [
 { #category : 'tests' }
 ClaudeMcpEvaluateToolTest >> testToolCallAnswersResultText [
 	"A successful evaluation answers plain text, the printString of the last value, as it always did"
-	| result |
+	| result direct |
 	result := self evaluate: '3 + 4'.
 	self deny: (result at: 'isError').
 	self assert: (self textOf: result) equals: '7'.
 	self assert: (self textOf: (self evaluate: '''loaded '' , 6 printString , '' packages''')) equals: '''loaded 6 packages'''.
-	self assert: (self textOf: (self evaluate: 'AgentApi new implementorsOf: #area')) equals: (AgentApi new implementorsOf: #area) text
+	"What AgentApi answers is what the client reads, flagged when it is an error, as a selector that is still a shell answers"
+	direct := AgentApi new implementorsOf: #area.
+	result := self evaluate: 'AgentApi new implementorsOf: #area'.
+	self assert: (result at: 'isError') equals: direct isError.
+	self assert: ((self textOf: result) endsWith: direct text).
+	direct isError ifFalse: [ self assert: (self textOf: result) equals: direct text ]
 ]
 
 { #category : 'tests' }
