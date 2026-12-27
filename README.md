@@ -56,3 +56,10 @@ ClaudeMcpServer default
 ```
 
 Anyone who can reach the port can then execute code in the image, so do this only on a network you control.
+
+## AgentApi contracts
+
+`src/VitifyCode-AgentApi` holds the seams of a backend for coding agents, as contract shells: `AgentApi` (ten selectors, each answering an `AgentResult`), `AgentResult` (text, error flag, one size cap) and `AgentErrorSummary`. Every `AgentApi` selector answers "not implemented" for now. `src/VitifyCode-AgentApi-Fixtures` is a tiny domain with known senders, implementors and examples to assert on, and `src/VitifyCode-AgentApi-Examples` pins all of it. `contracts/` has the JSON schema of a verification verdict.
+
+To implement a selector, replace its `...IsAShell` example in `AgentApiExamples` with real examples first. A change to the protocol itself goes in a commit of its own.
+

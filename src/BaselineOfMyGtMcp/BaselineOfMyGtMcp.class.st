@@ -25,6 +25,11 @@ BaselineOfMyGtMcp >> baseline: spec [
 	<baseline>
 		^ spec for: #common do: [
 			spec package: 'MyGtMcp'.
-			spec package: 'Claude-MCP'
+			spec package: 'Claude-MCP'.
+			spec package: 'VitifyCode-AgentApi'.
+			spec package: 'VitifyCode-AgentApi-Fixtures'.
+			spec
+				package: 'VitifyCode-AgentApi-Examples'
+				with: [ spec requires: #('VitifyCode-AgentApi' 'VitifyCode-AgentApi-Fixtures') ]
 		]
 ]
