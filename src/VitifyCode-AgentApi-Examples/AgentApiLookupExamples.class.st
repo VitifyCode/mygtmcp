@@ -295,7 +295,7 @@ AgentApiLookupExamples >> packStaysUnderCap [
 
 { #category : 'examples - senders' }
 AgentApiLookupExamples >> projectPackagesAreThoseOutsideTheDistribution [
-	"What 'project packages first' means: the fixture is one; Pharo's kernel, a GT package and a baseline are not"
+	"What 'project packages first' means: the fixture and our own baseline are; Pharo's kernel, a GT package and GT's baseline are not"
 	<gtExample>
 	| lookup |
 	lookup := AgentLookup new.
@@ -303,7 +303,8 @@ AgentApiLookupExamples >> projectPackagesAreThoseOutsideTheDistribution [
 	self assert: (lookup isProjectPackage: AgentApi package).
 	self assert: (lookup isProjectPackage: Object package) not.
 	self assert: (lookup isProjectPackage: GtExample package) not.
-	self assert: (lookup isProjectPackage: BaselineOfMyGtMcp package) not.
+	self assert: (lookup isProjectPackage: BaselineOfMyGtMcp package).
+	self assert: (lookup isProjectPackage: BaselineOfGToolkit package) not.
 	^ lookup
 ]
 
