@@ -133,13 +133,14 @@ AgentLookupPack >> collaboratorLevels [
 
 { #category : 'collaborators' }
 AgentLookupPack >> collaboratorsOfAll: classes [
-	"The classes that those classes use or are used by"
+	"The classes that those classes use or are used by. A class that only refers to them from its examples or tests is not one: it is listed under examples, and summarising it would spend the pack on the tests about the code instead of the code"
 	| result |
 	result := IdentitySet new.
 	classes do: [ :each |
 		result addAll: (self usesOf: each).
 		result addAll: each subclasses ].
-	(self referrersOfAll: classes) do: [ :each | result add: each methodClass instanceSide ].
+	(self referrersOfAll: classes) do: [ :each |
+		(self isExampleOrTest: each) ifFalse: [ result add: each methodClass instanceSide ] ].
 	^ result
 ]
 
@@ -366,6 +367,12 @@ AgentLookupPack >> reductions [
 		add: [ self cutSendersToFirstCounts ];
 		add: [ self cutMethodsToFirstNames ].
 	^ steps
+]
+
+{ #category : 'collaborators' }
+AgentLookupPack >> isExampleOrTest: aMethod [
+	"A gtExample, or a method of a TestCase"
+	^ (aMethod hasPragmaNamed: #gtExample) or: [ aMethod methodClass instanceSide inheritsFrom: TestCase ]
 ]
 
 { #category : 'collaborators' }
