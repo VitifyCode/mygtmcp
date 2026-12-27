@@ -82,9 +82,3 @@ AgentApiExamples >> runExamplesInIsAShell [
 	<gtExample>
 	^ self assertShell: (AgentApi new runExamplesIn: #AgentFixtureExamples) selector: #runExamplesIn:
 ]
-
-{ #category : 'examples' }
-AgentApiExamples >> sendersOfLimitIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new sendersOf: #area limit: 10) selector: #sendersOf:limit:
-]

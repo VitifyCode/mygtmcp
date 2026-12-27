@@ -1,0 +1,134 @@
+"
+The six lookups of `AgentApi`: senders, implementors, references, examples, a class summary and the context pack that composes them.
+
+They assert on the facts stated in `AgentFixture`'s class comment. `area` is a common selector in a full image, so the examples check that the fixture's methods are in the answer and where they stand, never that they are the whole answer.
+
+The methods in the `asserting` protocol read an answer back: its first line is a header, the lines after it are `Class>>selector`.
+"
+Class {
+	#name : 'AgentApiLookupExamples',
+	#superclass : 'Object',
+	#category : 'VitifyCode-AgentApi-Examples',
+	#package : 'VitifyCode-AgentApi-Examples'
+}
+
+{ #category : 'asserting' }
+AgentApiLookupExamples >> assertProjectLinesFirst: lines [
+	"Every line of a project package stands before every other line, and each of the two groups is sorted"
+	| flags project others |
+	flags := lines collect: [ :each | self isProjectLine: each ].
+	project := (1 to: lines size) select: [ :index | flags at: index ] thenCollect: [ :index | lines at: index ].
+	others := (1 to: lines size) reject: [ :index | flags at: index ] thenCollect: [ :index | lines at: index ].
+	self assert: lines asArray equals: project asArray , others asArray.
+	self assert: project asArray equals: (AgentResult sortedLines: project).
+	self assert: others asArray equals: (AgentResult sortedLines: others).
+	^ lines
+]
+
+{ #category : 'asserting' }
+AgentApiLookupExamples >> isProjectLine: aLine [
+	"Whether the method a Class>>selector line names is in a project package"
+	^ AgentLookup new isProjectPackage: (self methodAt: aLine) package
+]
+
+{ #category : 'asserting' }
+AgentApiLookupExamples >> methodAt: aLine [
+	"The method a Class>>selector line names"
+	| index className selector class |
+	index := aLine indexOfSubCollection: '>>'.
+	className := aLine first: index - 1.
+	selector := (aLine allButFirst: index + 1) asSymbol.
+	class := (className endsWith: ' class')
+		ifTrue: [ (Smalltalk globals at: (className allButLast: 6) asSymbol) class ]
+		ifFalse: [ Smalltalk globals at: className asSymbol ].
+	^ class >> selector
+]
+
+{ #category : 'asserting' }
+AgentApiLookupExamples >> methodLinesOf: aResult [
+	"The lines after the header"
+	^ aResult text lines allButFirst
+]
+
+{ #category : 'examples - senders' }
+AgentApiLookupExamples >> projectPackagesAreThoseOutsideTheDistribution [
+	"What 'project packages first' means: the fixture is one; Pharo's kernel, a GT package and a baseline are not"
+	<gtExample>
+	| lookup |
+	lookup := AgentLookup new.
+	self assert: (lookup isProjectPackage: AgentFixture package).
+	self assert: (lookup isProjectPackage: AgentApi package).
+	self assert: (lookup isProjectPackage: Object package) not.
+	self assert: (lookup isProjectPackage: GtExample package) not.
+	self assert: (lookup isProjectPackage: BaselineOfMyGtMcp package) not.
+	^ lookup
+]
+
+{ #category : 'examples - senders' }
+AgentApiLookupExamples >> sendersAcceptAString [
+	"A selector given as a string answers what the symbol answers"
+	<gtExample>
+	| result |
+	result := AgentApi new sendersOf: 'area' limit: 5.
+	self assert: result isError not.
+	self assert: result text equals: (AgentApi new sendersOf: #area limit: 5) text.
+	^ result
+]
+
+{ #category : 'examples - senders' }
+AgentApiLookupExamples >> sendersLimitMustBePositive [
+	"A limit that is not a positive integer is an error that says so, not an exception"
+	<gtExample>
+	| result |
+	result := AgentApi new sendersOf: #area limit: 0.
+	self assert: result isError.
+	self assert: (result text includesSubstring: 'limit').
+	self assert: (AgentApi new sendersOf: #area limit: nil) isError.
+	^ result
+]
+
+{ #category : 'examples - senders' }
+AgentApiLookupExamples >> sendersOfKnownSelector [
+	"The three senders the fixture states are in the answer as Class>>selector lines, before any sender from GT or Pharo"
+	<gtExample>
+	| result lines |
+	result := AgentApi new sendersOf: #area limit: 1000.
+	self assert: result isError not.
+	self assert: (result text lines first beginsWith: 'senders of #area: ').
+	lines := self methodLinesOf: result.
+	AgentFixture knownSendersOfArea do: [ :each |
+		self assert: (lines includes: each).
+		self assert: (self isProjectLine: each) ].
+	self assert: lines size > 3.
+	self assert: (lines anySatisfy: [ :each | (self isProjectLine: each) not ]).
+	self assertProjectLinesFirst: lines.
+	^ result
+]
+
+{ #category : 'examples - senders' }
+AgentApiLookupExamples >> sendersOfUnknownSelectorIsEmptyNotError [
+	"A selector nobody sends answers a count of zero and no lines"
+	<gtExample>
+	| result |
+	result := AgentApi new sendersOf: #zorkNobodySendsThis limit: 10.
+	self assert: result isError not.
+	self assert: result text equals: 'senders of #zorkNobodySendsThis: 0'.
+	self assert: (AgentApi new sendersOf: 'zork nobody: even interned this' limit: 10) isError not.
+	^ result
+]
+
+{ #category : 'examples - senders' }
+AgentApiLookupExamples >> sendersRespectLimit [
+	"A limit of two answers the first two lines of the whole answer, and the header says how many there are"
+	<gtExample>
+	| result lines all |
+	result := AgentApi new sendersOf: #area limit: 2.
+	self assert: result isError not.
+	lines := self methodLinesOf: result.
+	self assert: lines size equals: 2.
+	all := self methodLinesOf: (AgentApi new sendersOf: #area limit: 1000).
+	self assert: lines asArray equals: (all first: 2) asArray.
+	self assert: result text lines first equals: 'senders of #area: ' , all size printString , ', showing the first 2 (project packages first)'.
+	self assert: result truncated not.
+	^ result
+]
