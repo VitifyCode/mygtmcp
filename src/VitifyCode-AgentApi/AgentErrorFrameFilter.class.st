@@ -5,7 +5,7 @@ The definition of a project frame is in `isProjectMethod:`, and of the base dist
 
 `readFrom: aContext` walks the senders of a context, innermost first. It must be sent while the exception is being handled. After it, `frames` holds at most `maxFrames:` labels such as `AgentFixtureCanvas>>totalArea` or `[] in AgentFixtureCanvas>>totalArea`, `systemFrameCount` the system frames passed, and `omittedProjectFrameCount` the project frames beyond the limit.
 
-The walk stops at a DoIt, the script an agent sent to `evaluate`: the frames below it belong to whatever ran the script, not to the error.
+The walk stops at a DoIt, the script an agent sent to `evaluate`: the frames below it belong to whatever ran the script, not to the error. With `lastMethod:` it also stops at that method, which is how the stack of an example ends at the example.
 "
 Class {
 	#name : 'AgentErrorFrameFilter',
@@ -15,6 +15,7 @@ Class {
 		'frames',
 		'systemFrameCount',
 		'omittedProjectFrameCount',
+		'lastMethod',
 		'gtPackageNames',
 		'baseVerdicts'
 	],
@@ -88,6 +89,16 @@ AgentErrorFrameFilter >> isBasePackage: aPackage [
 			do: [ :error | false ] ]
 ]
 
+{ #category : 'private' }
+AgentErrorFrameFilter >> isLast: aContext method: aCompiledMethod [
+	"The walk ends after the frame of a DoIt, and after the frame of lastMethod when one was given"
+	aContext isBlockContext ifTrue: [ ^ false ].
+	aCompiledMethod isDoIt ifTrue: [ ^ true ].
+	^ lastMethod notNil and: [
+		aCompiledMethod selector = lastMethod selector
+			and: [ aCompiledMethod methodClass == lastMethod methodClass ] ]
+]
+
 { #category : 'testing' }
 AgentErrorFrameFilter >> isProjectMethod: aCompiledMethod [
 	"A project frame is a frame whose method is in a package that is not part of the base Pharo/GT distribution (see isBasePackage:). A method without a package, such as the DoIt of a script, is project code too. Iceberg is not asked: a project loaded without it, or forgotten by it, keeps its frames."
@@ -105,6 +116,12 @@ AgentErrorFrameFilter >> labelOf: aContext method: aCompiledMethod [
 	^ aContext isBlockContext
 		ifTrue: [ '[] in ' , label ]
 		ifFalse: [ label ]
+]
+
+{ #category : 'accessing' }
+AgentErrorFrameFilter >> lastMethod: aCompiledMethodOrNil [
+	"The method to stop the walk at, such as the example that was run; nil for none"
+	lastMethod := aCompiledMethodOrNil
 ]
 
 { #category : 'accessing' }
@@ -131,7 +148,7 @@ AgentErrorFrameFilter >> omittedProjectFrameCount [
 
 { #category : 'reading' }
 AgentErrorFrameFilter >> readFrom: aContext [
-	"Walk aContext and its senders, innermost first, down to the first DoIt or the bottom of the stack"
+	"Walk aContext and its senders, innermost first, down to the first DoIt, to lastMethod or to the bottom of the stack"
 	| context walked |
 	context := aContext.
 	walked := 0.
@@ -144,7 +161,7 @@ AgentErrorFrameFilter >> readFrom: aContext [
 					ifTrue: [ frames add: (self labelOf: context method: method) ]
 					ifFalse: [ omittedProjectFrameCount := omittedProjectFrameCount + 1 ] ]
 			ifFalse: [ systemFrameCount := systemFrameCount + 1 ].
-		context := (method isDoIt and: [ context isBlockContext not ])
+		context := (self isLast: context method: method)
 			ifTrue: [ nil ]
 			ifFalse: [ context sender ] ] ]
 		on: Error

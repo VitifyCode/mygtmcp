@@ -163,8 +163,8 @@ AgentErrorSummary >> missingSelector [
 AgentErrorSummary >> notShownLine [
 	| ours |
 	ours := removedFrameCount - systemFrameCount.
-	^ 'not shown: ' , systemFrameCount printString , ' system frames' , (ours > 0
-		ifTrue: [ ', ' , ours printString , ' more of ours' ]
+	^ 'frames not shown: ' , systemFrameCount printString , ' system' , (ours > 0
+		ifTrue: [ ', ' , ours printString , ' of ours' ]
 		ifFalse: [ '' ])
 ]
 
@@ -208,21 +208,30 @@ AgentErrorSummary >> setExampleResult: anExampleResult [
 	outcome := anExampleResult isFailure ifTrue: [ #failed ] ifFalse: [ #error ].
 	exception := anExampleResult returnValueOrExampleException.
 	(exception isKindOf: Exception) ifFalse: [ ^ self ].
-	self setException: exception.
+	self setException: exception lastMethod: ([ anExampleResult example method ] on: Error do: [ :error | nil ]).
+	"After the run only a message not understood still knows its receiver"
+	(exception isKindOf: MessageNotUnderstood) ifFalse: [ receiverText := '' ].
 	outcome = #failed ifTrue: [
-		receiverText := ''.
 		self setExpectedAndActualFrom: (exception messageText ifNil: [ '' ]) asString ]
 ]
 
 { #category : 'private' }
 AgentErrorSummary >> setException: anException [
+	self setException: anException lastMethod: nil
+]
+
+{ #category : 'private' }
+AgentErrorSummary >> setException: anException lastMethod: aCompiledMethodOrNil [
 	| filter |
 	errorClassName := anException class name asString.
 	messageText := self oneLine: (anException messageText ifNil: [ '' ]) asString upTo: 200.
 	receiverText := self
 		oneLine: (self printStringOf: ([ anException receiver ] on: Error do: [ :error | nil ]))
 		upTo: self class receiverTextLimit.
-	filter := AgentErrorFrameFilter new maxFrames: self class maxFrames; yourself.
+	filter := AgentErrorFrameFilter new
+		maxFrames: self class maxFrames;
+		lastMethod: aCompiledMethodOrNil;
+		yourself.
 	self setFramesFrom: ([ anException signalerContext ] on: Error do: [ :error | nil ]) filter: filter.
 	(anException isKindOf: MessageNotUnderstood) ifTrue: [
 		[ self setHintsFor: anException message selector receiver: anException receiver filter: filter ]
