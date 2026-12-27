@@ -108,6 +108,22 @@ AgentScriptEvaluatorExamples >> scriptCanUseAgentApi [
 ]
 
 { #category : 'examples' }
+AgentScriptEvaluatorExamples >> swallowedTimeoutIsSignalledAgain [
+	"A loop that catches Exception around each step swallows the first timeout signal; the evaluator keeps signalling until the script is out. The loop here ends by itself after three seconds, so a broken evaluator fails the example instead of hanging the image"
+	<gtExample>
+	| result millis |
+	millis := Time millisecondsToRun: [
+		result := self
+			evaluate: '| end | end := Time millisecondClockValue + 3000. [ Time millisecondClockValue < end ] whileTrue: [ [ 1 / 0 ] on: Exception do: [ :e | e return: 1 ] ]. #finished'
+			with: (AgentScriptEvaluator new timeout: 200 milliSeconds) ].
+	self assert: result class equals: AgentResult.
+	self assert: result isError.
+	self assert: (result text includesSubstring: 'Timeout').
+	self assert: millis < 2500.
+	^ result
+]
+
+{ #category : 'examples' }
 AgentScriptEvaluatorExamples >> timeoutIsReportedAsError [
 	"The answer is an error that says the script was stopped and after how long, so the agent sends a smaller script instead of waiting"
 	<gtExample>
