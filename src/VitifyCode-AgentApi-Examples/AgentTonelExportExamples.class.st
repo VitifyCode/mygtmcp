@@ -11,6 +11,29 @@ Class {
 }
 
 { #category : 'examples' }
+AgentTonelExportExamples >> compileThroughApiRewritesTonelFile [
+	"A method compiled through `AgentApi` is in the class's file right away, on either side, and the compile's answer is what it was"
+	<gtExample>
+	| contents |
+	contents := self withTemporaryDirectoryDo: [ :directory |
+		AgentFixture withScratchExamplesDo: [ :scratch |
+			| results file |
+			results := AgentTonelExport withDirectory: directory do: [
+				{ AgentApi new compile: 'viaApi
+	^ 7' in: scratch name category: 'accessing'.
+				AgentApi new compile: 'viaApiOnClassSide
+	^ 8' in: scratch name, ' class' category: 'accessing' } ].
+			self assert: results first text equals: 'compiled AgentFixtureScratchExamples>>viaApi (accessing)'.
+			self assert: results last isError not.
+			file := directory resolveString: self scratchFilePath.
+			self assert: file exists.
+			file contents ] ].
+	self assert: (contents includesSubstring: 'AgentFixtureScratchExamples >> viaApi [').
+	self assert: (contents includesSubstring: 'AgentFixtureScratchExamples class >> viaApiOnClassSide [').
+	^ contents
+]
+
+{ #category : 'examples' }
 AgentTonelExportExamples >> compiledMethodAppearsInTonelFile [
 	"A method compiled into a class is in the class's file after the export"
 	<gtExample>
@@ -124,6 +147,22 @@ AgentTonelExportExamples >> extensionGoesToItsOwnFile [
 	self assert: (contents last includesSubstring: 'AgentFixtureShape >> scratchExtension [').
 	self assert: (AgentFixtureShape includesSelector: #scratchExtension) not.
 	^ contents
+]
+
+{ #category : 'examples' }
+AgentTonelExportExamples >> failedCompileWritesNoFile [
+	"A compile that is refused changes nothing in the image, so nothing is written"
+	<gtExample>
+	| result |
+	result := self withTemporaryDirectoryDo: [ :directory |
+		AgentFixture withScratchExamplesDo: [ :scratch |
+			| answer |
+			answer := AgentTonelExport withDirectory: directory do: [
+				AgentApi new compile: 'broken ^ (' in: scratch name category: 'accessing' ].
+			self assert: directory children isEmpty.
+			answer ] ].
+	self assert: result isError.
+	^ result
 ]
 
 { #category : 'examples' }
