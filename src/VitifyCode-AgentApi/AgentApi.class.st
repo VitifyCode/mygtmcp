@@ -22,10 +22,11 @@ AgentApi >> classSummaryOf: aClassName [
 
 { #category : 'changing and running' }
 AgentApi >> compile: aSourceString in: aClassName category: aCategoryName [
-	"Compile a method into a class ('Name class' for the class side) and say whether it is new or replaced one. A nil or empty category keeps the method's protocol. A syntax error or an undeclared variable is the answer, with its line, and nothing is installed."
+	"Compile a method into a class ('Name class' for the class side) and say whether it is new or replaced one. A nil or empty category keeps the method's protocol. A syntax error or an undeclared variable is the answer, with its line, and nothing is installed. The first compile takes the baseline of diffSinceBaseline if none was taken."
 	| class known category |
 	class := self privateBehaviorNamed: aClassName.
 	class ifNil: [ ^ AgentResult error: 'unknown class: ', aClassName asString ].
+	AgentChangeBaseline current.
 	known := class selectors.
 	category := (aCategoryName isNil or: [ aCategoryName isEmpty ]) ifFalse: [ aCategoryName asString ].
 	^ [ | selector |
@@ -43,7 +44,11 @@ AgentApi >> contextFor: aClassName depth: anInteger [
 
 { #category : 'changing and running' }
 AgentApi >> diffSinceBaseline [
-	^ AgentResult notImplemented: #diffSinceBaseline
+	"List the methods added, changed and removed, and the classes added and removed, since the baseline, sorted, counts first. The baseline is the shared AgentChangeBaseline: a snapshot of the image's methods taken by `AgentChangeBaseline reset` when a run starts or, failing that, just before the first compile:in:category:. A snapshot and not Iceberg's diff, so the answer does not depend on a registered repository or on what a load left modified."
+	AgentChangeBaseline hasCurrent ifFalse: [
+		AgentChangeBaseline current.
+		^ AgentResult text: 'no changes since baseline (taken now)' ].
+	^ AgentChangeBaseline current asAgentResult
 ]
 
 { #category : 'looking up' }
