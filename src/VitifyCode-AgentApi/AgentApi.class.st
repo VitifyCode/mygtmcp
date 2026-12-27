@@ -31,6 +31,7 @@ AgentApi >> compile: aSourceString in: aClassName category: aCategoryName [
 	category := (aCategoryName isNil or: [ aCategoryName isEmpty ]) ifFalse: [ aCategoryName asString ].
 	^ [ | selector |
 		selector := class compile: aSourceString asString classified: category.
+		AgentTonelExport new exportMethod: class >> selector.
 		AgentResult text: ((known includes: selector) ifTrue: [ 'replaced ' ] ifFalse: [ 'compiled ' ]),
 			class name, '>>', selector, ' (', (class >> selector) protocolName, ')' ]
 		on: Error, OCUndeclaredVariableWarning
