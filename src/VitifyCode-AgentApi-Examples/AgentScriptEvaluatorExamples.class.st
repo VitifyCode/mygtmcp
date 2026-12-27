@@ -10,6 +10,21 @@ Class {
 	#package : 'VitifyCode-AgentApi-Examples'
 }
 
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> blockingCallLimitIsDocumented [
+	"What the timeout cannot stop is stated where an agent reads it: the class comment"
+	<gtExample>
+	| comment |
+	comment := AgentScriptEvaluator comment.
+	self assert: (comment includesSubstring: 'cannot be stopped').
+	self assert: (comment includesSubstring: 'primitive').
+	self assert: (comment includesSubstring: 'FFI').
+	self assert: (comment includesSubstring: 'priority').
+	self assert: AgentScriptEvaluator defaultTimeout > 0 seconds.
+	self assert: AgentScriptEvaluator new timeout equals: AgentScriptEvaluator defaultTimeout.
+	^ comment
+]
+
 { #category : 'private' }
 AgentScriptEvaluatorExamples >> evaluate: aString with: anEvaluator [
 	"The evaluator's answer, or nil when the script got out of it: by looping past ten seconds, or by a Halt or a Warning nobody handled"
@@ -31,6 +46,36 @@ AgentScriptEvaluatorExamples >> evaluatesExpression [
 	self assert: result text equals: '7'.
 	self assert: (self evaluate: '| a | a := 3. a * 2. ''last''' with: AgentScriptEvaluator new) text equals: '''last'''.
 	^ result
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> infiniteLoopIsStopped [
+	"A tight loop and a wait that nothing ends both come back once the evaluator's timeout has passed"
+	<gtExample>
+	| evaluator loop wait millis |
+	evaluator := AgentScriptEvaluator new timeout: 300 milliSeconds.
+	millis := Time millisecondsToRun: [
+		loop := self evaluate: '[ true ] whileTrue. #never' with: evaluator.
+		wait := self evaluate: 'Semaphore new wait. #never' with: evaluator ].
+	self assert: loop class equals: AgentResult.
+	self assert: wait class equals: AgentResult.
+	self assert: (loop text includesSubstring: 'never') not.
+	self assert: millis < 5000.
+	^ loop
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> nextScriptRunsAfterTimeout [
+	"A stuck script does not block the next one, on the same evaluator or on a new one"
+	<gtExample>
+	| evaluator next |
+	evaluator := AgentScriptEvaluator new timeout: 300 milliSeconds.
+	self assert: (self evaluate: '[ true ] whileTrue' with: evaluator) isError.
+	next := self evaluate: '3 + 4' with: evaluator.
+	self assert: next isError not.
+	self assert: next text equals: '7'.
+	self assert: (self evaluate: '3 + 4' with: AgentScriptEvaluator new) text equals: '7'.
+	^ next
 ]
 
 { #category : 'examples' }
@@ -59,5 +104,19 @@ AgentScriptEvaluatorExamples >> scriptCanUseAgentApi [
 	self assert: result class equals: AgentResult.
 	self assert: result text equals: direct text.
 	self assert: result isError equals: direct isError.
+	^ result
+]
+
+{ #category : 'examples' }
+AgentScriptEvaluatorExamples >> timeoutIsReportedAsError [
+	"The answer is an error that says the script was stopped and after how long, so the agent sends a smaller script instead of waiting"
+	<gtExample>
+	| result |
+	result := self evaluate: '[ true ] whileTrue' with: (AgentScriptEvaluator new timeout: 250 milliSeconds).
+	self assert: result class equals: AgentResult.
+	self assert: result isError.
+	self assert: (result text includesSubstring: 'Timeout').
+	self assert: (result text includesSubstring: '250 ms').
+	self assert: (result text includesSubstring: 'stopped').
 	^ result
 ]
