@@ -4,6 +4,7 @@ Evaluates one Smalltalk script for an agent and answers an `AgentResult`. It is 
 - `AgentScriptEvaluator new evaluate: aString` compiles and runs the script and answers the printString of its last value as an `AgentResult`. A script whose last value is already an `AgentResult` (what every `AgentApi` selector answers) gets that result back as it is.
 - `maxLength:` cuts a longer printString and says how many characters are missing. Whatever it is set to, no answer is longer than `AgentResult maxTextSize`.
 - No exception of the script escapes. An `Error`, a `Halt`, a `Warning` and any other exception that is not a `Notification` stop the script and come back as an error `AgentResult` that names the exception class: the text of `AgentErrorSummary fromException:` when that names it, the line `Class: message` otherwise. Notifications that only inform, a `Deprecation` included, are left alone and the script goes on.
+- Nothing opens and nobody is asked, in a headless image or one with windows: no debugger, no dialog to correct the source or declare a name. A script that asks the user something (`UIManager default request:`, `confirm:`, a choice) gets an error saying what was asked, because nobody is there to answer. `inform:` is not a question and the script goes on.
 - A script that does not compile comes back as `Syntax error on line N: reason`, followed by the text of that line.
 - `timeout:` takes a `Duration`. A script still running after it is stopped and answered as an error, and the next script runs as if nothing had happened. `AgentScriptEvaluator defaultTimeout` is twenty minutes, because the callers that exist today run whole test suites through the `evaluate` tool and wait that long; an agent should ask for much less.
 
@@ -67,6 +68,8 @@ AgentScriptEvaluator >> errorResultFor: anException script: aString [
 AgentScriptEvaluator >> errorTextFor: anException [
 	"AgentErrorSummary's text when it names the exception class; the plain line when it does not, or when making the summary fails"
 	| summary |
+	(self isUserRequest: anException) ifTrue: [
+		^ 'The script asked for user input, and nobody is there to answer: ' , anException messageText asString ].
 	summary := [ (AgentErrorSummary fromException: anException) asAgentText ]
 		on: Error
 		do: [ :error | error return: '' ].
@@ -87,13 +90,14 @@ AgentScriptEvaluator >> evaluate: aString [
 
 { #category : 'private' }
 AgentScriptEvaluator >> evaluateWithoutTimeout: aString [
-	"Printing the value is inside the handler too: a printOn: that fails is the script's failure. What is not a failure is passed on: the TimedOut of the timeout, and notifications whose default action lets the script go on"
+	"Printing the value is inside the handler too: a printOn: that fails is the script's failure. What is not a failure is passed on: the TimedOut of the timeout, and notifications whose default action lets the script go on. A Deprecation is resumed here, because its default action raises a warning in an image set that way"
 	^ [ self resultFor: (self valueOf: aString) ]
 		on: Exception
 		do: [ :exception |
-			(self isFailure: exception)
-				ifTrue: [ exception return: (self errorResultFor: exception script: aString) ]
-				ifFalse: [ exception pass ] ]
+			(self isFailure: exception) ifTrue: [
+				exception return: (self errorResultFor: exception script: aString) ].
+			(exception isKindOf: Deprecation) ifTrue: [ exception resume: nil ].
+			exception pass ]
 ]
 
 { #category : 'initialization' }
@@ -111,9 +115,19 @@ AgentScriptEvaluator >> isCompileError: anException of: aString [
 
 { #category : 'private' }
 AgentScriptEvaluator >> isFailure: anException [
-	"Everything that would open a debugger or stop the image if nobody handled it: an Error, a Halt, any other exception that is not a Notification, and a Warning. A Deprecation is a Warning that only logs, so it is not one"
+	"Everything that would open a debugger, ask the user or stop the image if nobody handled it: an Error, a Halt, any other exception that is not a Notification, a Warning, and a question to the user. A Deprecation is a Warning, but not a failure"
 	(anException isKindOf: Notification) ifFalse: [ ^ true ].
-	^ (anException isKindOf: Warning) and: [ (anException isKindOf: Deprecation) not ]
+	(anException isKindOf: Deprecation) ifTrue: [ ^ false ].
+	^ (anException isKindOf: Warning) or: [ self isUserRequest: anException ]
+]
+
+{ #category : 'private' }
+AgentScriptEvaluator >> isUserRequest: anException [
+	"Every UIManager signals ProvideAnswerNotification before it asks the user (request:, confirm:, a choice, opening a debugger) and goes on to ask when nobody answers. inform: signals it too, and that is no question"
+	(anException isKindOf: ProvideAnswerNotification) ifFalse: [ ^ false ].
+	^ [ (anException signalerContext selector beginsWith: 'inform') not ]
+		on: Error
+		do: [ :error | error return: true ]
 ]
 
 { #category : 'private' }
