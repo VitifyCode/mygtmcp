@@ -5,13 +5,13 @@ Turns an exception or a failed example into a short text an agent can act on: wh
 - `errorClassName`, `messageText` and `receiverText` say what failed. The receiver's printString is cut to `receiverTextLimit` characters, on one line.
 - `frames` says where in our code: the project frames the error went through, innermost first, `maxFrames` at most. System frames are counted (`systemFrameCount`, `removedFrameCount`), not shown. `AgentErrorFrameFilter` reads the stack and defines what a project frame is.
 - For a message not understood, `closeSelectors` and `implementorsElsewhere` say what to look at: the selectors the receiver does understand that are close to `missingSelector`, and the classes that implement it (`AgentErrorSelectorHints`).
-- `fromExampleResult:` and `asAgentText` are still the contract shell.
+- `AgentErrorSummary fromExampleResult: aResult` takes the result of `anExample run`. `exampleName` names the example, `causeLine` says in one line why it is red (`expected` and `actual` for a failed `assert:equals:`), and the rest is read from the exception the result kept.
+- `asAgentText` is still the contract shell.
 "
 Class {
 	#name : 'AgentErrorSummary',
 	#superclass : 'Object',
 	#instVars : [
-		'source',
 		'errorClassName',
 		'messageText',
 		'receiverText',
@@ -20,7 +20,11 @@ Class {
 		'removedFrameCount',
 		'missingSelector',
 		'closeSelectors',
-		'implementorsElsewhere'
+		'implementorsElsewhere',
+		'exampleName',
+		'outcome',
+		'expected',
+		'actual'
 	],
 	#category : 'VitifyCode-AgentApi',
 	#package : 'VitifyCode-AgentApi'
@@ -28,7 +32,8 @@ Class {
 
 { #category : 'instance creation' }
 AgentErrorSummary class >> fromExampleResult: anExampleResult [
-	^ self new setSource: anExampleResult
+	"For the result of running a gtExample (`anExample run`): green, red or erroring"
+	^ self new setExampleResult: anExampleResult
 ]
 
 { #category : 'instance creation' }
@@ -49,9 +54,29 @@ AgentErrorSummary class >> receiverTextLimit [
 	^ 80
 ]
 
+{ #category : 'accessing' }
+AgentErrorSummary >> actual [
+	"For a failed equality assertion: the printString of what came. Nil otherwise."
+	^ actual
+]
+
 { #category : 'converting' }
 AgentErrorSummary >> asAgentText [
 	^ (AgentResult notImplemented: #asAgentText) text
+]
+
+{ #category : 'accessing' }
+AgentErrorSummary >> causeLine [
+	"For an example result, one line: which example, and why it is red. Nil for a summary built from an exception."
+	exampleName ifNil: [ ^ nil ].
+	outcome = #passed ifTrue: [ ^ exampleName , ' passed' ].
+	outcome = #failed ifTrue: [
+		^ exampleName , ' failed: ' , (expected
+			ifNil: [ messageText ]
+			ifNotNil: [ 'expected ' , expected , ', got ' , actual ]) ].
+	^ exampleName , ' raised ' , errorClassName , (messageText isEmpty
+		ifTrue: [ '' ]
+		ifFalse: [ ': ' , messageText ])
 ]
 
 { #category : 'accessing' }
@@ -64,6 +89,18 @@ AgentErrorSummary >> closeSelectors [
 AgentErrorSummary >> errorClassName [
 	"The name of the exception's class, for example 'ZeroDivide'"
 	^ errorClassName
+]
+
+{ #category : 'accessing' }
+AgentErrorSummary >> exampleName [
+	"For an example result: the example as 'Class>>selector'. Nil for a summary built from an exception."
+	^ exampleName
+]
+
+{ #category : 'accessing' }
+AgentErrorSummary >> expected [
+	"For a failed equality assertion: the printString of what was expected. Nil otherwise."
+	^ expected
 ]
 
 { #category : 'accessing' }
@@ -135,6 +172,21 @@ AgentErrorSummary >> removedFrameCount [
 ]
 
 { #category : 'private' }
+AgentErrorSummary >> setExampleResult: anExampleResult [
+	| exception |
+	exampleName := (AgentErrorFrameFilter new nameOfClass: anExampleResult example methodClass)
+		, '>>' , anExampleResult example selector.
+	anExampleResult isSuccess ifTrue: [ outcome := #passed. ^ self ].
+	outcome := anExampleResult isFailure ifTrue: [ #failed ] ifFalse: [ #error ].
+	exception := anExampleResult returnValueOrExampleException.
+	(exception isKindOf: Exception) ifFalse: [ ^ self ].
+	self setException: exception.
+	outcome = #failed ifTrue: [
+		receiverText := ''.
+		self setExpectedAndActualFrom: (exception messageText ifNil: [ '' ]) asString ]
+]
+
+{ #category : 'private' }
 AgentErrorSummary >> setException: anException [
 	| filter |
 	errorClassName := anException class name asString.
@@ -148,6 +200,19 @@ AgentErrorSummary >> setException: anException [
 		[ self setHintsFor: anException message selector receiver: anException receiver filter: filter ]
 			on: Error
 			do: [ :error | "no hint is better than a second error" ] ]
+]
+
+{ #category : 'private' }
+AgentErrorSummary >> setExpectedAndActualFrom: aString [
+	"assert:equals: says 'Got <actual> instead of <expected>.', in GT's Object and in SUnit's TestAsserter alike"
+	| got instead end |
+	got := aString findString: 'Got '.
+	got = 0 ifTrue: [ ^ self ].
+	instead := aString findString: ' instead of ' startingAt: got.
+	instead = 0 ifTrue: [ ^ self ].
+	end := aString last = $. ifTrue: [ aString size - 1 ] ifFalse: [ aString size ].
+	actual := self oneLine: (aString copyFrom: got + 4 to: instead - 1) upTo: self class receiverTextLimit.
+	expected := self oneLine: (aString copyFrom: instead + 12 to: end) upTo: self class receiverTextLimit
 ]
 
 { #category : 'private' }
@@ -165,11 +230,6 @@ AgentErrorSummary >> setHintsFor: aSelector receiver: anObject filter: aFilter [
 	missingSelector := aSelector asString.
 	closeSelectors := hints closeTo: aSelector in: anObject class.
 	implementorsElsewhere := hints classesImplementing: aSelector
-]
-
-{ #category : 'private' }
-AgentErrorSummary >> setSource: anObject [
-	source := anObject
 ]
 
 { #category : 'accessing' }

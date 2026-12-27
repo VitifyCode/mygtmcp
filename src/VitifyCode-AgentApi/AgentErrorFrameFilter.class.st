@@ -113,7 +113,7 @@ AgentErrorFrameFilter >> maxFrames: anInteger [
 	maxFrames := anInteger
 ]
 
-{ #category : 'private' }
+{ #category : 'accessing' }
 AgentErrorFrameFilter >> nameOfClass: aClass [
 	"A class removed since the error still names itself, without the mark of an obsolete class"
 	| name |
