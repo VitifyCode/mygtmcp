@@ -41,5 +41,5 @@ The red and erroring examples exist only inside `AgentFixture withScratchExample
 ## What is deliberately not here
 
 - No authentication and no sandbox: see `SECURITY.md`.
-- No file writing by the agent. Code changes go into the image. `AgentApi >> compile:in:category:` then has `AgentTonelExport` rewrite the Tonel file of the changed class under `src/`, so the files an agent reads are never behind the image; Iceberg still writes everything on commit. Changes made in the image any other way reach the files on commit only.
+- No file writing. Code changes go into the image; Iceberg writes them to disk on commit.
 - No knowledge of GitHub, pull requests or CI. That lives in VitifyCode-CI.
