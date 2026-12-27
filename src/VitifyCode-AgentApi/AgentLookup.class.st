@@ -57,6 +57,17 @@ AgentLookup >> closeClassNamesTo: aString [
 	^ (scored first: (scored size min: 5)) collect: [ :each | each key ] as: Array
 ]
 
+{ #category : 'answers' }
+AgentLookup >> contextResultFor: aClassName depth: anInteger [
+	"What AgentApi>>contextFor:depth: answers"
+	| class |
+	(anInteger isInteger and: [ anInteger > 0 ]) ifFalse: [
+		^ AgentResult error: 'the depth must be a positive integer, not ' , anInteger printString ].
+	class := self classNamed: aClassName.
+	class ifNil: [ ^ self unknownClassResult: aClassName ].
+	^ AgentResult text: (AgentLookupPack lookup: self subject: class depth: anInteger) text
+]
+
 { #category : 'queries' }
 AgentLookup >> examplesFor: aClass [
 	"The gtExample methods that refer to aClass by name, in the one order"
@@ -147,6 +158,33 @@ AgentLookup >> labelOf: aMethod [
 	^ aMethod methodClass name , '>>' , aMethod selector
 ]
 
+{ #category : 'private' }
+AgentLookup >> literalsOf: aCompiledCode in: aSet do: aBlock [
+	"Evaluate aBlock with each literal of a method that is in aSet, going into its blocks.
+	The last literals are left out: they name the method and its class, or for a block its method."
+	| last |
+	last := aCompiledCode numLiterals - (aCompiledCode isCompiledMethod ifTrue: [ 2 ] ifFalse: [ 1 ]).
+	1 to: last do: [ :index |
+		| literal |
+		literal := aCompiledCode literalAt: index.
+		(aSet includes: literal)
+			ifTrue: [ aBlock value: literal ]
+			ifFalse: [ literal class == CompiledBlock ifTrue: [ self literalsOf: literal in: aSet do: aBlock ] ] ]
+]
+
+{ #category : 'queries' }
+AgentLookup >> methodsWithLiteralIn: aSet [
+	"One scan of every method in the image: a dictionary from each literal of aSet that is used, a selector or the binding of a class, to the methods that hold it.
+	aSet is an IdentitySet. A method that holds a selector may only mention it: ask sendsSelector: to know."
+	| result |
+	result := IdentityDictionary new.
+	Smalltalk globals allBehaviorsDo: [ :behavior |
+		behavior methodsDo: [ :method |
+			self literalsOf: method in: aSet do: [ :literal |
+				(result at: literal ifAbsentPut: [ IdentitySet new ]) add: method ] ] ].
+	^ result
+]
+
 { #category : 'answers' }
 AgentLookup >> referencesResultOf: aClassName [
 	"What AgentApi>>referencesTo: answers"
@@ -163,8 +201,9 @@ AgentLookup >> referencesResultOf: aClassName [
 { #category : 'queries' }
 AgentLookup >> referencesTo: aClass [
 	"The methods that refer to aClass by name, in the one order"
-	^ self sortedMethods: ((SystemNavigation default allReferencesTo: aClass instanceSide binding)
-		select: [ :each | each isCompiledMethod ])
+	| binding |
+	binding := aClass instanceSide binding.
+	^ self sortedMethods: ((self methodsWithLiteralIn: (IdentitySet with: binding)) at: binding ifAbsent: [ #() ])
 ]
 
 { #category : 'writing' }

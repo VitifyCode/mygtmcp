@@ -28,7 +28,8 @@ AgentApi >> compile: aSourceString in: aClassName category: aCategoryName [
 
 { #category : 'looking up' }
 AgentApi >> contextFor: aClassName depth: anInteger [
-	^ AgentResult notImplemented: #contextFor:depth:
+	"The context pack of the class in one answer: its summary and source, who refers to it, who sends its selectors, its examples and its collaborators. Depth 1 names the collaborators, depth 2 adds their summaries, depth 3 those of their collaborators (AgentLookupPack)."
+	^ AgentLookup new contextResultFor: aClassName depth: anInteger
 ]
 
 { #category : 'changing and running' }
