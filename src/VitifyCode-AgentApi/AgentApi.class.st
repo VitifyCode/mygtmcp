@@ -62,5 +62,7 @@ AgentApi >> runExamplesIn: aClassName [
 
 { #category : 'looking up' }
 AgentApi >> sendersOf: aSelector limit: anInteger [
-	^ AgentResult notImplemented: #sendersOf:limit:
+	"The methods that send aSelector, one Class>>selector line each under a header with the count, at most anInteger of them.
+	Project packages come first, then the rest, each group sorted. A project package is one outside the GT and Pharo distribution: GT's baseline does not load it, none of its methods has its source in the Pharo sources file, and it is not a baseline (AgentLookup>>isProjectPackage:). Iceberg is not asked, so it holds whether or not the repository is registered with it."
+	^ AgentLookup new sendersResultOf: aSelector limit: anInteger
 ]

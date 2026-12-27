@@ -1,0 +1,124 @@
+"
+Finds things in the image for `AgentApi`'s lookups and writes the answers: one instance per call.
+
+The queries answer methods and classes (`sendersOf:`, `isProjectPackage:`); the `...ResultOf:` methods turn them into the `AgentResult` an agent reads: a header line with the count, then one `Class>>selector` line per method.
+
+Method lists have one order everywhere: methods of project packages first, then the rest, each group sorted by its `Class>>selector` line. `isProjectPackage:` says what a project package is.
+
+A list that would not fit in `AgentResult maxTextSize` is shortened here, and its header says how many lines are shown, so an answer is never cut in the middle of a line.
+"
+Class {
+	#name : 'AgentLookup',
+	#superclass : 'Object',
+	#instVars : [
+		'projectFlags',
+		'gtPackageNames'
+	],
+	#category : 'VitifyCode-AgentApi',
+	#package : 'VitifyCode-AgentApi'
+}
+
+{ #category : 'private' }
+AgentLookup >> gtPackageNames [
+	"The names of the packages GT's own baseline loads, as GT lists them. Empty where GT cannot say."
+	^ gtPackageNames ifNil: [
+		gtPackageNames := [ ((Smalltalk globals at: #BaselineOfGToolkit) gtRlAllValidRPackages
+			collect: [ :each | each name asString ]) asSet ]
+			on: Error
+			do: [ :error | error return: Set new ] ]
+]
+
+{ #category : 'initialization' }
+AgentLookup >> initialize [
+	super initialize.
+	projectFlags := Dictionary new
+]
+
+{ #category : 'private' }
+AgentLookup >> isDistributionPackage: aPackage [
+	| name |
+	name := aPackage name asString.
+	(name beginsWith: 'BaselineOf') ifTrue: [ ^ true ].
+	(self gtPackageNames includes: name) ifTrue: [ ^ true ].
+	^ aPackage methods anySatisfy: [ :each |
+		(SourceFiles fileIndexFromSourcePointer: each sourcePointer) = 1 ]
+]
+
+{ #category : 'project packages' }
+AgentLookup >> isProjectPackage: aPackage [
+	"Whether aPackage is outside the GT and Pharo distribution, which is what makes it a project package.
+	A package is part of the distribution when one of these holds:
+	- GT's baseline loads it (BaselineOfGToolkit gtRlAllValidRPackages),
+	- one of its methods has its source in the Pharo sources file, where only what Pharo ships is,
+	- it holds a baseline (its name starts with BaselineOf).
+	Iceberg is not asked, so the answer is the same whether or not a repository is registered with it."
+	aPackage ifNil: [ ^ false ].
+	^ projectFlags
+		at: aPackage name
+		ifAbsentPut: [ (self isDistributionPackage: aPackage) not ]
+]
+
+{ #category : 'writing' }
+AgentLookup >> labelOf: aMethod [
+	"The line that names a method: Class>>selector, or Class class>>selector"
+	^ aMethod methodClass name , '>>' , aMethod selector
+]
+
+{ #category : 'writing' }
+AgentLookup >> resultTitled: aTitle methods: methods limit: anInteger [
+	"A header with the count, then at most anInteger Class>>selector lines, fewer if they would not fit in one answer"
+	| labels budget used shown |
+	labels := methods collect: [ :each | self labelOf: each ] as: Array.
+	budget := AgentResult maxTextSize - aTitle size - 100.
+	used := 0.
+	shown := 0.
+	[ shown < labels size
+		and: [ shown < anInteger
+		and: [ used + (labels at: shown + 1) size + 1 <= budget ] ] ]
+		whileTrue: [
+			shown := shown + 1.
+			used := used + (labels at: shown) size + 1 ].
+	^ AgentResult text: (String streamContents: [ :stream |
+		stream nextPutAll: aTitle; nextPutAll: ': '; print: labels size.
+		shown < labels size ifTrue: [
+			stream nextPutAll: ', showing the first '; print: shown; nextPutAll: ' (project packages first)' ].
+		1 to: shown do: [ :index | stream lf; nextPutAll: (labels at: index) ] ])
+]
+
+{ #category : 'queries' }
+AgentLookup >> selectorNamed: aSelectorOrString [
+	"The symbol, or nil when the image has no such symbol, in which case nobody sends or implements it"
+	^ Symbol findInterned: aSelectorOrString asString
+]
+
+{ #category : 'queries' }
+AgentLookup >> sendersOf: aSelector [
+	"The methods that send aSelector, in the one order. A method that only mentions the symbol is not a sender."
+	| symbol |
+	symbol := self selectorNamed: aSelector.
+	symbol ifNil: [ ^ #() ].
+	^ self sortedMethods: ((SystemNavigation default allSendersOf: symbol)
+		select: [ :each | each isCompiledMethod and: [ each sendsSelector: symbol ] ])
+]
+
+{ #category : 'answers' }
+AgentLookup >> sendersResultOf: aSelector limit: anInteger [
+	"What AgentApi>>sendersOf:limit: answers"
+	(anInteger isInteger and: [ anInteger > 0 ]) ifFalse: [
+		^ AgentResult error: 'the limit must be a positive integer, not ' , anInteger printString ].
+	^ self
+		resultTitled: 'senders of #' , aSelector asString
+		methods: (self sendersOf: aSelector)
+		limit: anInteger
+]
+
+{ #category : 'writing' }
+AgentLookup >> sortedMethods: methods [
+	"Methods of project packages first, then the rest, each group sorted by its line"
+	| keyed |
+	keyed := methods
+		collect: [ :each | {(self isProjectPackage: each package) ifTrue: [ 0 ] ifFalse: [ 1 ]. self labelOf: each. each} ]
+		as: Array.
+	keyed sort: [ :a :b | a first < b first or: [ a first = b first and: [ a second <= b second ] ] ].
+	^ keyed collect: [ :each | each last ]
+]
