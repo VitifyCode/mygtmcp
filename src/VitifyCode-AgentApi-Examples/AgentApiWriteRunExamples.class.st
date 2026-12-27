@@ -57,6 +57,51 @@ AgentApiWriteRunExamples >> emptyCategoryKeepsTheProtocol [
 		result ]
 ]
 
+{ #category : 'examples - run one' }
+AgentApiWriteRunExamples >> erroringExampleAnswersSummary [
+	"An example that raises an error answers error, the example's name, the line and the error"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		| result |
+		result := AgentApi new runExample: #erroringExample in: aClass name.
+		self assert: result isError.
+		self assert: (result text beginsWith: 'error AgentFixtureScratchExamples>>erroringExample').
+		self assert: (result text includesSubstring: 'ZeroDivide').
+		self assert: (result text includesSubstring: 'line 3').
+		self assert: result text lines size <= 3.
+		result ]
+]
+
+{ #category : 'examples - run one' }
+AgentApiWriteRunExamples >> greenExampleAnswersPass [
+	"A green example answers pass and its name, and is not an error"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		| result |
+		result := AgentApi new runExample: #greenExample in: aClass name.
+		self assert: result class equals: AgentResult.
+		self assert: result isError not.
+		self assert: (result text beginsWith: 'pass AgentFixtureScratchExamples>>greenExample').
+		self assert: result text lines size equals: 1.
+		result ]
+]
+
+{ #category : 'examples - run one' }
+AgentApiWriteRunExamples >> redExampleAnswersExpectedAndActual [
+	"A failed assertion answers fail, the line in the example, and what was expected and what came"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		| result |
+		result := AgentApi new runExample: #redExample in: aClass name.
+		self assert: result isError.
+		self assert: (result text beginsWith: 'fail AgentFixtureScratchExamples>>redExample').
+		self assert: (result text includesSubstring: 'expected 3').
+		self assert: (result text includesSubstring: 'actual 2').
+		self assert: (result text includesSubstring: 'line 3').
+		self assert: result text lines size <= 3.
+		result ]
+]
+
 { #category : 'examples - compile' }
 AgentApiWriteRunExamples >> replacesExistingMethod [
 	"Compiling a selector the class already has replaces the method, and the answer says so"
@@ -93,6 +138,18 @@ AgentApiWriteRunExamples >> syntaxErrorAnswersLineAndReason [
 		result ]
 ]
 
+{ #category : 'examples - run one' }
+AgentApiWriteRunExamples >> threeCasesAnswerThreeDistinctResults [
+	"Green, red and erroring read differently from their first word on"
+	<gtExample>
+	| words |
+	words := AgentFixture withScratchExamplesDo: [ :aClass |
+		#(#greenExample #redExample #erroringExample) collect: [ :each |
+			(AgentApi new runExample: each in: aClass name) text substrings first ] ].
+	self assert: words equals: #('pass' 'fail' 'error').
+	^ words
+]
+
 { #category : 'examples - compile' }
 AgentApiWriteRunExamples >> undeclaredVariableIsAnError [
 	"A name the compiler does not know is refused with its line, instead of being compiled as an undeclared variable"
@@ -118,5 +175,23 @@ AgentApiWriteRunExamples >> unknownClassIsAnError [
 	self assert: result class equals: AgentResult.
 	self assert: result isError.
 	self assert: result text equals: 'unknown class: AgentFixtureNoSuchClass'.
+	^ result
+]
+
+{ #category : 'examples - run one' }
+AgentApiWriteRunExamples >> unknownExampleIsAnError [
+	"A class or a selector that does not exist, or a method that is not an example, is an answer"
+	<gtExample>
+	| api result |
+	api := AgentApi new.
+	result := api runExample: #sampleCanvasAddsUp in: #AgentFixtureNoSuchClass.
+	self assert: result isError.
+	self assert: result text equals: 'unknown class: AgentFixtureNoSuchClass'.
+	result := api runExample: #noSuchExample in: #AgentFixtureCanvas.
+	self assert: result isError.
+	self assert: result text equals: 'unknown example: AgentFixtureCanvas>>noSuchExample'.
+	result := api runExample: #totalArea in: #AgentFixtureCanvas.
+	self assert: result isError.
+	self assert: result text equals: 'not an example: AgentFixtureCanvas>>totalArea'.
 	^ result
 ]

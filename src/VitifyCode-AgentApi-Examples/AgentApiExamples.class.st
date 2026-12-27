@@ -66,12 +66,6 @@ AgentApiExamples >> referencesToIsAShell [
 ]
 
 { #category : 'examples' }
-AgentApiExamples >> runExampleInIsAShell [
-	<gtExample>
-	^ self assertShell: (AgentApi new runExample: #sampleCanvasAddsUp in: #AgentFixtureExamples) selector: #runExample:in:
-]
-
-{ #category : 'examples' }
 AgentApiExamples >> runExamplesInIsAShell [
 	<gtExample>
 	^ self assertShell: (AgentApi new runExamplesIn: #AgentFixtureExamples) selector: #runExamplesIn:
