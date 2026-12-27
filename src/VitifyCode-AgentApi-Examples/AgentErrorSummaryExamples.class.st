@@ -171,6 +171,22 @@ AgentErrorSummaryExamples >> receiverPrintStringIsCapped [
 ]
 
 { #category : 'examples' }
+AgentErrorSummaryExamples >> sameErrorGivesSameText [
+	"The same error twice reads the same, character for character: nothing of the moment (address, hash, time, process) is in the text"
+	<gtExample>
+	| first second |
+	first := self summaryOfMisspeltSelector asAgentText.
+	second := self summaryOfMisspeltSelector asAgentText.
+	self assert: (first includesSubstring: 'totalAera').
+	self assert: first equals: second.
+	self assert: self summaryOfZeroDivideInFixture asAgentText equals: self summaryOfZeroDivideInFixture asAgentText.
+	"The scratch class is created and removed twice: two different classes, one text"
+	self assert: self summaryOfRedExample asAgentText equals: self summaryOfRedExample asAgentText.
+	self assert: (self summaryOfRedExample asAgentText includesSubstring: 'Obsolete') not.
+	^ first
+]
+
+{ #category : 'examples' }
 AgentErrorSummaryExamples >> saysWhereSelectorExistsElsewhere [
 	"totalArea sent to a report, which has nothing like it: the summary names the class that implements it, ours first"
 	<gtExample>
@@ -243,6 +259,89 @@ AgentErrorSummaryExamples >> summaryOfZeroDivideInFixture [
 	^ [ AgentFixtureCanvas new add: (AgentFixtureSquare side: self); totalArea ]
 		on: ZeroDivide
 		do: [ :error | AgentErrorSummary fromException: error ]
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> textHasNoSystemFrames [
+	"The text shows our frames and says how many others there were"
+	<gtExample>
+	| text |
+	text := self summaryOfZeroDivideInFixture asAgentText.
+	self assert: (text includesSubstring: 'AgentFixtureSquare>>area').
+	self assert: (text includesSubstring: 'AgentFixtureCanvas>>totalArea').
+	#('SmallInteger>>' 'inject:into:' 'OrderedCollection' 'on:do:' 'BlockClosure' 'GtExample') do: [ :each |
+		self assert: (text includesSubstring: each) not ].
+	self assert: (text includesSubstring: 'not shown').
+	self assert: (text includesSubstring: 'system').
+	^ text
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> textIsUnderTwentyLines [
+	"Whatever the error, twenty lines at most and no empty text"
+	<gtExample>
+	| texts |
+	texts := {
+		self summaryOfNotAShape.
+		self summaryOfZeroDivideInFixture.
+		self summaryOfMisspeltSelector.
+		self summaryOfRedExample } , (self scratchResults collect: [ :each | AgentErrorSummary fromExampleResult: each ]) asArray
+		collect: [ :each | each asAgentText ].
+	texts do: [ :each |
+		self assert: each isString.
+		self assert: each notEmpty.
+		self assert: (each includesSubstring: 'not implemented') not.
+		self assert: each lines size <= 20.
+		self assert: (each lines allSatisfy: [ :line | line size <= 250 ]) ].
+	^ texts
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> textLeadsWithTheErrorAndEndsWithTheSuggestion [
+	"First the error class and message, then the receiver, the frames, and last what to look at"
+	<gtExample>
+	| lines |
+	lines := self summaryOfMisspeltSelector asAgentText lines.
+	self assert: lines first equals: 'MessageNotUnderstood: Message not understood: AgentFixtureCanvas >> #totalAera'.
+	self assert: (lines at: 2) equals: 'receiver: an AgentFixtureCanvas'.
+	self assert: (lines at: 3) equals: 'frames, innermost first:'.
+	self assert: (lines at: 4) equals: '  [] in AgentErrorSummaryExamples>>summaryOfMisspeltSelector'.
+	self assert: lines last equals: 'did you mean: totalArea'.
+	^ lines
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> textOfARedExampleLeadsWithTheCause [
+	"For an example result the line of cause comes first, then the error as for an exception"
+	<gtExample>
+	| lines |
+	lines := self summaryOfRedExample asAgentText lines.
+	self assert: lines first equals: 'AgentFixtureScratchExamples>>redExample failed: expected 3, got 2'.
+	self assert: (lines at: 2) equals: 'AssertionFailure: Assertion failed. Got 2 instead of 3.'.
+	self assert: (lines at: 3) equals: 'frames, innermost first:'.
+	self assert: (lines at: 4) equals: '  AgentFixtureScratchExamples>>redExample'.
+	^ lines
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> textOfAnErrorWithoutMessageLeadsWithItsClass [
+	<gtExample>
+	| lines |
+	lines := self summaryOfZeroDivideInFixture asAgentText lines.
+	self assert: lines first equals: 'ZeroDivide'.
+	self assert: (lines at: 2) equals: 'receiver: 1'.
+	^ lines
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> textSaysWhereTheSelectorIsImplemented [
+	<gtExample>
+	| text |
+	text := ([ AgentFixtureReport new perform: #totalArea ]
+		on: MessageNotUnderstood
+		do: [ :error | AgentErrorSummary fromException: error ]) asAgentText.
+	self assert: (text includesSubstring: '#totalArea is implemented in: AgentFixtureCanvas').
+	^ text
 ]
 
 { #category : 'examples' }
