@@ -131,6 +131,30 @@ AgentApiLookupExamples >> examplesCoveringFixtureClass [
 	^ result
 ]
 
+{ #category : 'examples - size budget' }
+AgentApiLookupExamples >> farCollaboratorsAreCutBeforeNearOnes [
+	"Whatever the budget, the pack fits it, and no summary at distance 1 is cut while one at distance 2 is left"
+	<gtExample>
+	| texts |
+	texts := #(8000 5000 3500 2500 1500) collect: [ :max |
+		| text result near far |
+		text := (AgentLookupPack lookup: AgentLookup new subject: AgentFixtureCanvas depth: 3)
+			maxSize: max;
+			text.
+		self assert: text size <= max.
+		self assert: text lines first equals: 'context for AgentFixtureCanvas, depth 3'.
+		result := AgentResult text: text.
+		near := self linesOfSection: 'cut to fit ' , max printString , ' characters' in: result.
+		far := (self linesOfSection: 'collaborators at distance 2' in: result) count: [ :each | each beginsWith: 'superclass: ' ].
+		(near anySatisfy: [ :each | each beginsWith: 'collaborators at distance 1:' ])
+			ifTrue: [ self assert: far equals: 0 ].
+		(near anySatisfy: [ :each | each beginsWith: 'methods: names only' ])
+			ifTrue: [ self assert: (near includes: 'methods: source left out, names and line counts kept') ].
+		text ].
+	self assert: ((texts last: 4) allSatisfy: [ :each | each includesSubstring: '== cut to fit ' ]).
+	^ texts
+]
+
 { #category : 'examples - implementors' }
 AgentApiLookupExamples >> implementorsOfPolymorphicSelector [
 	"Every class of the fixture that implements area is listed, before any implementor from GT or Pharo"
@@ -179,6 +203,30 @@ AgentApiLookupExamples >> linesOfSection: aTitle in: aResult [
 	^ (lines copyFrom: start + 1 to: end - 1) asArray
 ]
 
+{ #category : 'examples - size budget' }
+AgentApiLookupExamples >> longMethodListBecomesNamesOnly [
+	"A class with 230 methods: names with line counts do not fit, so the pack and the summary list the names only, and say so"
+	<gtExample>
+	| results pack summary |
+	results := self withScratchClassOf: 230 methodsDo: [ :aClass |
+		{AgentApi new contextFor: aClass name depth: 1. AgentApi new classSummaryOf: aClass name} ].
+	pack := results first.
+	self assert: pack isError not.
+	self assert: pack truncated not.
+	self assert: pack text size <= AgentResult maxTextSize.
+	self assert: ((self linesOfSection: 'methods (233)' in: pack) anySatisfy: [ :each |
+		(each beginsWith: 'instance methods (233), names only: ') and: [ each endsWith: ' greenExample redExample' ] ]).
+	self assert: (pack text includesSubstring: 'generatedMethodNumber230 (') not.
+	self assert: ((self linesOfSection: 'cut to fit' in: pack) includes: 'methods: names only, no line counts').
+	summary := results last.
+	self assert: summary isError not.
+	self assert: summary truncated not.
+	self assert: summary text size <= AgentResult maxTextSize.
+	self assert: (summary text lines anySatisfy: [ :each | each beginsWith: 'instance methods (233), names only: erroringExample generatedMethodNumber1 ' ]).
+	self assert: summary text lines last equals: '[cut to fit 8000 characters: method names only, no line counts]'.
+	^ pack
+]
+
 { #category : 'asserting' }
 AgentApiLookupExamples >> methodAt: aLine [
 	"The method a Class>>selector line names"
@@ -210,6 +258,24 @@ AgentApiLookupExamples >> packListsExamples [
 	self assert: (result text lines includes: '== examples (' , examples size printString , ') ==').
 	none := AgentFixture withScratchExamplesDo: [ :aClass | AgentApi new contextFor: aClass name depth: 1 ].
 	self assert: (self linesOfSection: 'examples (0)' in: none) equals: #('none: no gtExample refers to it').
+	^ result
+]
+
+{ #category : 'examples - size budget' }
+AgentApiLookupExamples >> packStaysUnderCap [
+	"A class with 120 methods of five lines: its source does not fit in one answer, so the pack keeps the names and line counts, stays under the cap, and is not cut blindly"
+	<gtExample>
+	| result |
+	result := self withScratchClassOf: 120 methodsDo: [ :aClass | AgentApi new contextFor: aClass name depth: 2 ].
+	self assert: result isError not.
+	self assert: result text size <= AgentResult maxTextSize.
+	self assert: result truncated not.
+	self assert: (result text endsWith: AgentResult truncationMark) not.
+	self assert: result text lines first equals: 'context for ' , AgentFixture scratchClassName , ', depth 2'.
+	self assert: ((self linesOfSection: 'methods (123)' in: result) includes: '  generatedMethodNumber120 (5 lines)').
+	self assert: (result text includesSubstring: 'filler') not.
+	self assert: ((self linesOfSection: 'collaborators at distance 1' in: result) includes: 'AgentFixtureCanvas').
+	self assert: ((self linesOfSection: 'collaborators at distance 1' in: result) includes: '  totalArea (2 lines)').
 	^ result
 ]
 
@@ -389,4 +455,36 @@ AgentApiLookupExamples >> summaryListsMethodsWithLineCounts [
 			'  ' , each , ' (' , (AgentFixtureCanvas >> each) sourceCode lineCount printString , ' lines)' ]).
 	self assert: lines last equals: '  totalArea (2 lines)'.
 	^ result
+]
+
+{ #category : 'examples - size budget' }
+AgentApiLookupExamples >> truncationIsStatedInText [
+	"A pack that was cut ends with a section that says what was cut; a pack that fits has no such section"
+	<gtExample>
+	| result |
+	result := self packStaysUnderCap.
+	self
+		assert: (self linesOfSection: 'cut to fit 8000 characters' in: result)
+		equals: #('methods: source left out, names and line counts kept').
+	self assert: result text lines last equals: 'methods: source left out, names and line counts kept'.
+	self assert: ((AgentApi new contextFor: #AgentFixtureCanvas depth: 1) text includesSubstring: 'cut to fit') not.
+	self assert: ((AgentApi new contextFor: #AgentFixtureCanvas depth: 3) text lines includes: '== cut to fit 8000 characters ==').
+	self assert: (AgentApi new contextFor: #AgentFixtureCanvas depth: 3) truncated not.
+	^ result
+]
+
+{ #category : 'asserting' }
+AgentApiLookupExamples >> withScratchClassOf: anInteger methodsDo: aBlock [
+	"Evaluate aBlock with the scratch class of the fixture, grown by anInteger generated methods of five lines each. The class is removed afterwards."
+	^ AgentFixture withScratchExamplesDo: [ :aClass |
+		1 to: anInteger do: [ :index |
+			aClass
+				compile: (String cr join: {
+					'generatedMethodNumber' , index printString.
+					'	"filler: a comment long enough to make the source of this class too big for one answer"'.
+					'	| value |'.
+					'	value := ' , index printString , '.'.
+					'	^ value'})
+				classified: 'generated' ].
+		aBlock value: aClass ]
 ]
