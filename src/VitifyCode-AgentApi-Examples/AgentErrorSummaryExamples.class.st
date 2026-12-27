@@ -10,6 +10,43 @@ Class {
 	#package : 'VitifyCode-AgentApi-Examples'
 }
 
+{ #category : 'fixtures' }
+AgentErrorSummaryExamples >> * anObject [
+	"Lets an example stand for the side of a square, so that a ZeroDivide is raised from inside AgentFixtureSquare>>area"
+	^ 1 / 0
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> countsRemovedFrames [
+	"System frames are counted, not shown; so are the project frames beyond the five kept"
+	<gtExample>
+	| summary |
+	summary := self summaryOfZeroDivideInFixture.
+	"At least SmallInteger>>/, the three collection frames under totalArea, and BlockClosure>>on:do:"
+	self assert: summary systemFrameCount >= 5.
+	"At least the two frames of summaryOfZeroDivideInFixture and this example were left out"
+	self assert: summary removedFrameCount >= (summary systemFrameCount + 2).
+	^ summary
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> fixtureFramesAreProjectFramesWithoutIceberg [
+	"The definition of a project frame reads the method's package only, so it answers the same whether or not the repository is registered with Iceberg"
+	<gtExample>
+	| filter |
+	filter := AgentErrorFrameFilter new.
+	self assert: (filter isProjectMethod: AgentFixtureCanvas >> #totalArea).
+	self assert: (filter isProjectMethod: AgentFixture class >> #sendersOf:).
+	self assert: (filter isProjectMethod: self class >> #summaryOfNotAShape).
+	"Pharo"
+	self assert: (filter isProjectMethod: Collection >> #inject:into:) not.
+	self assert: (filter isProjectMethod: SmallInteger >> #/) not.
+	"GT: the frame every failed assertion of an example goes through"
+	self assert: (filter isProjectMethod: Object >> #assert:equals:) not.
+	self assert: (filter isProjectMethod: BaselineOfGToolkit >> #baseline:) not.
+	^ filter
+]
+
 { #category : 'examples' }
 AgentErrorSummaryExamples >> fromExampleResultIsAShell [
 	<gtExample>
@@ -19,6 +56,40 @@ AgentErrorSummaryExamples >> fromExampleResultIsAShell [
 	summary := AgentErrorSummary fromExampleResult: (results detect: [ :each | each isFailure ]).
 	self assert: summary class equals: AgentErrorSummary.
 	self assert: (summary asAgentText includesSubstring: 'not implemented').
+	^ summary
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> keepsAtMostFiveFrames [
+	"Seven project frames lead to this ZeroDivide: the five nearest to the error are kept"
+	<gtExample>
+	| summary |
+	summary := self summaryOfZeroDivideInFixture.
+	self assert: AgentErrorSummary maxFrames equals: 5.
+	self assert: summary frames asArray equals: #(
+		'AgentErrorSummaryExamples>>*'
+		'AgentFixtureSquare>>area'
+		'[] in AgentFixtureCanvas>>totalArea'
+		'AgentFixtureCanvas>>totalArea'
+		'[] in AgentErrorSummaryExamples>>summaryOfZeroDivideInFixture').
+	^ summary
+]
+
+{ #category : 'examples' }
+AgentErrorSummaryExamples >> keepsOnlyProjectFrames [
+	"3 does not understand #area: the frames are ours, innermost first, without Object>>doesNotUnderstand: or the collection iterators"
+	<gtExample>
+	| summary |
+	summary := self summaryOfNotAShape.
+	self assert: summary frames asArray equals: #(
+		'[] in AgentFixtureCanvas>>totalArea'
+		'AgentFixtureCanvas>>totalArea'
+		'[] in AgentErrorSummaryExamples>>summaryOfNotAShape'
+		'AgentErrorSummaryExamples>>summaryOfNotAShape'
+		'AgentErrorSummaryExamples>>keepsOnlyProjectFrames').
+	self assert: (summary frames noneSatisfy: [ :each |
+		(each includesSubstring: 'doesNotUnderstand') or: [ each includesSubstring: 'Collection' ] ]).
+	self assert: summary systemFrameCount >= 4.
 	^ summary
 ]
 
@@ -55,6 +126,14 @@ AgentErrorSummaryExamples >> summaryOfNotAShape [
 	"A canvas holding 3, which is not a shape: totalArea sends it #area"
 	^ [ AgentFixtureCanvas new add: 3; totalArea ]
 		on: Error
+		do: [ :error | AgentErrorSummary fromException: error ]
+]
+
+{ #category : 'fixtures' }
+AgentErrorSummaryExamples >> summaryOfZeroDivideInFixture [
+	"A square whose side is this object: its area sends #* to it, which divides by zero"
+	^ [ AgentFixtureCanvas new add: (AgentFixtureSquare side: self); totalArea ]
+		on: ZeroDivide
 		do: [ :error | AgentErrorSummary fromException: error ]
 ]
 
