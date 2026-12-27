@@ -1,0 +1,26 @@
+{
+  "repo": "VitifyCode/VitifyCode-Pms-Core",
+  "commit": "b860d94",
+  "verdict": "fail",
+  "seconds": 21.4,
+  "checks": [
+    {
+      "name": "examples",
+      "verdict": "fail",
+      "ran": 811,
+      "failed": 1,
+      "alreadyFailing": 2,
+      "seconds": 14.2,
+      "failures": [
+        { "test": "PasHoldingTest>>testComparesAmounts", "cause": "MessageNotUnderstood: PasHolding>><" }
+      ]
+    },
+    {
+      "name": "performance",
+      "verdict": "pass",
+      "measurements": [
+        { "name": "policy valuation, median of five", "value": 38, "budget": 50, "unit": "ms" }
+      ]
+    }
+  ]
+}

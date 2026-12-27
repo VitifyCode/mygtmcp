@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Verification verdict",
+  "description": "What a verification run says about one commit: each check it made, and whether the commit passes. Written by the verifier, read by the pull request template and by people.",
+  "type": "object",
+  "required": ["repo", "commit", "verdict", "checks"],
+  "additionalProperties": false,
+  "properties": {
+    "repo": { "type": "string", "description": "owner/name on GitHub" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "verdict": { "enum": ["pass", "fail"], "description": "fail as soon as one check fails" },
+    "seconds": { "type": "number", "minimum": 0, "description": "wall-clock time of the whole run" },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "verdict"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "examples, behaviour, performance, ..." },
+          "verdict": { "enum": ["pass", "fail"] },
+          "ran": { "type": "integer", "minimum": 0 },
+          "failed": { "type": "integer", "minimum": 0 },
+          "alreadyFailing": { "type": "integer", "minimum": 0, "description": "failing before the commit was loaded, so not blamed on it" },
+          "seconds": { "type": "number", "minimum": 0 },
+          "failures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["test", "cause"],
+              "additionalProperties": false,
+              "properties": {
+                "test": { "type": "string", "description": "Class>>selector" },
+                "cause": { "type": "string" }
+              }
+            }
+          },
+          "measurements": {
+            "type": "array",
+            "description": "for performance checks: one per budget",
+            "items": {
+              "type": "object",
+              "required": ["name", "value", "budget", "unit"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string" },
+                "value": { "type": "number" },
+                "budget": { "type": "number" },
+                "unit": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
