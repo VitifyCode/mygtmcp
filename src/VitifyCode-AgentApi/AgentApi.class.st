@@ -1,12 +1,12 @@
 "
-The one object an agent's script talks to: ten selectors, each answering an `AgentResult`.
+The one object an agent's script talks to: eleven selectors, each answering an `AgentResult`.
 
 Looking up: `sendersOf:limit:`, `implementorsOf:`, `referencesTo:`, `examplesFor:`, `classSummaryOf:`, `contextFor:depth:`.
-Changing and running: `compile:in:category:`, `runExample:in:`, `runExamplesIn:`, `diffSinceBaseline`.
+Changing and running: `compile:in:category:`, `defineClass:superclass:instanceVariables:package:`, `runExample:in:`, `runExamplesIn:`, `diffSinceBaseline`.
 
-The lookups are done by `AgentLookup`; running examples answers through `AgentRunOutcome` and `AgentRunReport`; the diff comes from `AgentChangeBaseline`; a compile also rewrites the class's Tonel file through `AgentTonelExport`. A script reaches this object through the MCP `evaluate` tool (`AgentScriptEvaluator`); `docs/AGENT-API.md` is the guide for agents.
+The lookups are done by `AgentLookup`; running examples answers through `AgentRunOutcome` and `AgentRunReport`; the diff comes from `AgentChangeBaseline`; a compile or a class definition also rewrites the class's Tonel file through `AgentTonelExport`. A script reaches this object through the MCP `evaluate` tool (`AgentScriptEvaluator`); `docs/AGENT-API.md` is the guide for agents.
 
-The protocol is fixed. To add a selector or change what one takes, change `AgentApiExamples>>apiHasTenSelectors` first, on its own.
+The protocol is fixed. To add a selector or change what one takes, change `AgentApiExamples>>apiHasElevenSelectors` first, on its own.
 
 Class and selector arguments are symbols or strings. Helper methods that are not part of the protocol start with `private`.
 "
@@ -45,6 +45,41 @@ AgentApi >> compile: aSourceString in: aClassName category: aCategoryName [
 AgentApi >> contextFor: aClassName depth: anInteger [
 	"The context pack of the class in one answer: its summary and source, who refers to it, who sends its selectors, its examples and its collaborators. Depth 1 names the collaborators, depth 2 adds their summaries, depth 3 those of their collaborators. A pack too big for one answer is shortened, far collaborators and method source first, and ends with what was cut (AgentLookupPack)."
 	^ AgentLookup new contextResultFor: aClassName depth: anInteger
+]
+
+{ #category : 'changing and running' }
+AgentApi >> defineClass: aClassName superclass: aSuperclassName instanceVariables: aString package: aPackageName [
+	"Create a class, or give one that exists another superclass and other instance variables (names separated by spaces; nil or empty for none). A class that exists keeps its methods, its comment and its class side. The class's Tonel file is rewritten as for a compile. An unknown superclass, a name that is not valid or a class side is the answer, and nothing changes."
+	| name superclass variables existing |
+	name := aClassName asString trimBoth.
+	(name endsWith: ' class') ifTrue: [ ^ AgentResult error: 'cannot define a class side: ', name ].
+	(self privateIsIdentifier: name startingUppercase: true) ifFalse: [ ^ AgentResult error: 'not a class name: ', name ].
+	superclass := self privateBehaviorNamed: aSuperclassName.
+	(superclass isNil or: [ superclass isClass not ])
+		ifTrue: [ ^ AgentResult error: 'unknown superclass: ', aSuperclassName asString ].
+	variables := (aString ifNil: [ '' ]) asString substrings.
+	variables
+		detect: [ :each | (self privateIsIdentifier: each startingUppercase: false) not ]
+		ifFound: [ :each | ^ AgentResult error: 'not an instance variable name: ', each ].
+	existing := Smalltalk globals at: name asSymbol ifAbsent: [ nil ].
+	(existing notNil and: [ existing isClass not ])
+		ifTrue: [ ^ AgentResult error: 'not a class: ', name ].
+	AgentChangeBaseline current.
+	^ [ | builder |
+		builder := ShiftClassBuilder new.
+		existing
+			ifNil: [ builder name: name asSymbol ]
+			ifNotNil: [ builder fillFor: existing ].
+		builder
+			superclass: superclass;
+			slots: (variables collect: [ :each | each asSymbol asSlot ]);
+			package: aPackageName asString.
+		builder install.
+		AgentTonelExport new exportClassNamed: name.
+		AgentResult text: (existing ifNil: [ 'defined ' ] ifNotNil: [ 'redefined ' ]), name, ' < ', superclass name,
+			' (', (' ' join: variables), ') in ', aPackageName asString ]
+		on: Error
+		do: [ :problem | problem return: (AgentResult error: 'cannot define ', name, ': ', problem class name, ': ', (problem messageText ifNil: [ problem description ])) ]
 ]
 
 { #category : 'changing and running' }
@@ -93,6 +128,14 @@ AgentApi >> privateCompileProblem: aProblem in: aClass source: aSourceString [
 	kind := (aProblem isKindOf: Error) ifTrue: [ 'syntax error' ] ifFalse: [ 'undeclared variable' ].
 	^ AgentResult error: kind, ' in ', aClass name, ' at line ', line printString, ': ', reason, String lf,
 		'  ', (aSourceString lines at: line ifAbsent: [ '' ]) trimBoth
+]
+
+{ #category : 'private' }
+AgentApi >> privateIsIdentifier: aString startingUppercase: aBoolean [
+	"Whether aString is a name made of letters, digits and underscores that starts with a letter of the case asked for"
+	aString isEmpty ifTrue: [ ^ false ].
+	(aString first isLetter and: [ aString first isUppercase = aBoolean ]) ifFalse: [ ^ false ].
+	^ aString allSatisfy: [ :each | each isAlphaNumeric or: [ each = $_ ] ]
 ]
 
 { #category : 'private' }

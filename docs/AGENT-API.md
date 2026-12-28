@@ -21,7 +21,7 @@ AgentResult text: 'implementors of area' , String lf , (api implementorsOf: #are
 
 Ask for several things in one script, as here, instead of one call for each.
 
-## The ten selectors
+## The eleven selectors
 
 Class and selector arguments are symbols or strings. Each selector answers an `AgentResult`. An unknown class or selector is an answer, not an exception. A selector that is not built yet answers the error `not implemented: <selector>`.
 
@@ -37,6 +37,7 @@ Looking up:
 Changing and running:
 
 - `api compile: 'answer ^ 42' in: #AgentFixtureCanvas category: 'accessing'` (`compile:in:category:`): compile a method into the class (`'Name class'` for the class side); a syntax error is the answer, and nothing is installed.
+- `api defineClass: #AgentFixtureTriangle superclass: #AgentFixtureShape instanceVariables: 'base height' package: 'VitifyCode-AgentApi-Fixtures'` (`defineClass:superclass:instanceVariables:package:`): create a class, or give one that exists another superclass and other instance variables; it keeps its methods, its comment and its class side. Do not edit the class file on disk: it is not loaded again.
 - `api runExample: #sampleCanvasAddsUp in: #AgentFixtureExamples` (`runExample:in:`): run one gtExample: pass, fail or error, with the cause.
 - `api runExamplesIn: #AgentFixtureExamples` (`runExamplesIn:`): run every gtExample of a class or a package: the counts, then only the red ones.
 - `api diffSinceBaseline` (`diffSinceBaseline`): the methods and classes added, changed and removed in the image since the baseline.

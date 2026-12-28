@@ -16,9 +16,9 @@ The agent API exists because exploring code through the MCP tools takes many sma
 Three classes, pinned by the examples in `VitifyCode-AgentApi-Examples`.
 
 - **`AgentResult`** is what every call answers: a `text`, `isError`, and `truncated`. Text over `AgentResult maxTextSize` (8,000 characters) is cut and ends with a mark telling the agent to ask for less. `AgentResult sortedLines:` gives lists one order, so the same answer always reads the same. This class is implemented.
-- **`AgentApi`** has ten selectors and no more:
+- **`AgentApi`** has eleven selectors and no more:
   - looking up: `sendersOf:limit:`, `implementorsOf:`, `referencesTo:`, `examplesFor:`, `classSummaryOf:`, `contextFor:depth:`
-  - changing and running: `compile:in:category:`, `runExample:in:`, `runExamplesIn:`, `diffSinceBaseline`
+  - changing and running: `compile:in:category:`, `defineClass:superclass:instanceVariables:package:`, `runExample:in:`, `runExamplesIn:`, `diffSinceBaseline`
 
   Each answers an `AgentResult`. Class and selector arguments are symbols or strings. `docs/AGENT-API.md` says what each one answers.
 - **`AgentErrorSummary`** turns an exception or a failed example into a short text an agent can act on: `fromException:`, `fromExampleResult:`, `asAgentText`. The text is eleven lines at most: the cause, the error, up to five frames of project code, and a suggestion for a misspelt selector.
@@ -28,9 +28,9 @@ Three classes, pinned by the examples in `VitifyCode-AgentApi-Examples`.
 ## Rules for changing them
 
 - **To change what a selector answers**, change its examples first (`AgentApiLookupExamples`, `AgentApiWriteRunExamples`, `AgentErrorSummaryExamples`, `AgentScriptEvaluatorExamples`), see them fail, then change the code. The examples go in a commit of their own, first.
-- **To change the protocol** (a new selector, a different argument, a new field on `AgentResult`), change `AgentApiExamples>>apiHasTenSelectors` or the `AgentResult` examples in a commit of their own, before any code that relies on the change. Other work is built against these shapes at the same time.
+- **To change the protocol** (a new selector, a different argument, a new field on `AgentResult`), change `AgentApiExamples>>apiHasElevenSelectors` or the `AgentResult` examples in a commit of their own, before any code that relies on the change. Other work is built against these shapes at the same time.
 - **Never put a failing example on the main branch.** The CI hub runs every example of every repo on every pull request, so one red example blocks them all.
-- **Helper methods on `AgentApi`** start with `private`, so the ten stay the public protocol.
+- **Helper methods on `AgentApi`** start with `private`, so the eleven stay the public protocol.
 
 ## The fixture
 
