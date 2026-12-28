@@ -34,7 +34,8 @@ ClaudeMcpScriptToolsExamples >> findInSourceListsMethods [
 	self assert: (everywhere text lines includes: 'AgentFixture class>>#knownSendersOfArea').
 	self assert: (everywhere text lines anySatisfy: [ :each | each beginsWith: 'AgentFixtureExamples>>#' ]).
 	self assert: scoped text lines asArray equals: #('AgentFixture class>>#knownSendersOfArea').
-	self assert: none text equals: 'No method contains: zzNoMethodSaysThisAtAll'.
+	"The text is put together here so that this method's own source does not contain it"
+	self assert: none text equals: 'No method contains: ', 'zzNoMethodSaysThis', 'AtAll'.
 	^ everywhere
 ]
 
