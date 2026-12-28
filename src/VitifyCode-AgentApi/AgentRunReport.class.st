@@ -67,8 +67,8 @@ AgentRunReport >> isAllGreen [
 
 { #category : 'testing' }
 AgentRunReport >> isSlow [
-	"Whether the run took longer than the threshold, so that the answer should say where the time went"
-	^ (durations inject: 0 into: [ :sum :each | sum + each value ]) > self slowThreshold asMilliSeconds
+	"Whether the run took at least the threshold, so that the answer should say where the time went"
+	^ (durations inject: 0 into: [ :sum :each | sum + each value ]) >= self slowThreshold asMilliSeconds
 ]
 
 { #category : 'private' }
