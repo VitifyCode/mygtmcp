@@ -85,6 +85,26 @@ AgentApiRunTestsExamples >> severalNamesRunTogether [
 ]
 
 { #category : 'examples' }
+AgentApiRunTestsExamples >> slowRunSaysWhereTheTimeWent [
+	"A run that takes longer than the report's threshold ends with how long it took and the classes that took longest, so the agent can ask for less next time. Seen in the gate: a pattern that also matched a slow package cost 39 s, twice, and nothing said why. A quick run has no such line"
+	<gtExample>
+	^ AgentFixture withScratchExamplesDo: [ :examples |
+		AgentFixture withScratchTestsDo: [ :tests |
+			| runnables slow quick last |
+			runnables := examples gtExamples asArray, tests buildSuite tests asArray.
+			slow := (AgentRunReport new slowThreshold: 0 seconds; setTitle: 'both'; run: runnables; yourself) asAgentText.
+			quick := (AgentRunReport of: runnables titled: 'both') asAgentText.
+			last := slow lines last.
+			self assert: (last beginsWith: 'took ').
+			self assert: (last includesSubstring: ' s; slowest: ').
+			self assert: (last includesSubstring: 'AgentFixtureScratchTest ').
+			self assert: (last includesSubstring: 'AgentFixtureScratchExamples ').
+			self assert: (quick includesSubstring: 'slowest') not.
+			self assert: slow lines allButLast equals: quick lines.
+			slow ] ]
+]
+
+{ #category : 'examples' }
 AgentApiRunTestsExamples >> testClassRunCountsGreenRedError [
 	"A TestCase subclass is run test by test: the counts first, then only the red and erroring ones with their cause"
 	<gtExample>
