@@ -9,7 +9,7 @@ BaselineOfMyGtMcp < BaselineOf: (no comment)
   class: loadLepiter
   inst: baseline:
 
-## Claude-MCP (11 classes, 1 extended)
+## Claude-MCP (12 classes, 1 extended)
 
 ClaudeGtLMcpServer < GtLMcpServer: The MCP server behind `ClaudeMcpServer`.
   inst: clearErrors handleToolsCall: listenOnAllInterfaces listenOnLoopbackOnly listensOnLoopbackOnly start
@@ -19,9 +19,11 @@ ClaudeMcpEvaluateToolTest < TestCase: The `evaluate` tool over HTTP, as an MCP c
   inst: evaluate: evaluate:maxLength: post:params: setUp tearDown testAScriptCanAnswerAnAgentResult testErrorIsFlagged testHaltAndWarningAreAnswered testMaxLengthStillCuts ... (+5)
 ClaudeMcpHomeSection < GtHomeMultiCardSection: (no comment)
   inst: defaultPriority sectionTitle serverStatusCard
+ClaudeMcpScriptToolsExamples < Object: Code mode: the MCP tools of `ClaudeMcpServer` are callable from a script, through `AgentApi>>tool:with:`, with the names and arguments they have as MCP tools.
+  inst: evaluateIsRefused findInSourceListsMethods getReferencesAnswersItsRefusals scriptToolAnswersWhatTheMcpToolAnswers toolFailureIsAnErrorAnswer unknownToolListsTheTools
 ClaudeMcpServer < Object: An MCP (Model Context Protocol) server that exposes Glamorous Toolkit capabilities as tools for Claude and other LLM clients.
-  class: default initialize resetDefault startOnPort:
-  inst: acpServerEntry addAddSnippetTool addAllTools addDefineClassTool addDefineMethodTool addEvaluateTool addGetExamplesTool addGetImplementorsTool addGetMethodSourceTool ... (+36)
+  class: default forScripts initialize resetDefault startOnPort:
+  inst: acpServerEntry addAddSnippetTool addAllTools addDefineClassTool addDefineMethodTool addEvaluateTool addFindInSourceTool addGetExamplesTool addGetImplementorsTool ... (+39)
 ClaudeMcpServerBindingTest < TestCase: The server executes whatever it is sent, so who can reach its port is the only protection.
   inst: canConnectTo: otherAddressOfThisMachine setUp tearDown testAllInterfacesIsOptIn testChoiceSurvivesRestart testListensOnLoopbackByDefault testLoopbackOnlyCanBeChosenAgain ... (+2)
 ClaudeMcpServerExamples < Object: (no comment)
@@ -39,8 +41,8 @@ GtHome (extension)
 
 ## VitifyCode-AgentApi (18 classes)
 
-AgentApi < Object: The one object an agent's script talks to: eleven selectors, each answering an `AgentResult`.
-  inst: classSummaryOf: compile:in:category: contextFor:depth: defineClass:superclass:instanceVariables:package: diffSinceBaseline examplesFor: implementorsOf: privateBehaviorNamed: ... (+10)
+AgentApi < Object: The one object an agent's script talks to: twelve selectors, each answering an `AgentResult`.
+  inst: classSummaryOf: compile:in:category: contextFor:depth: defineClass:superclass:instanceVariables:package: diffSinceBaseline examplesFor: implementorsOf: privateBehaviorNamed: ... (+11)
 AgentChangeBaseline < Object: The baseline of `AgentApi >> diffSinceBaseline`: a snapshot of which methods every class and trait of the image had at one moment, and the list of what differs now.
   class: current hasCurrent reset withFreshDo:
   inst: addChangesOf:since:to: asAgentResult asAgentText changeLines initialize methodsText: take
@@ -94,8 +96,8 @@ AgentTonelExport < Object: Writes the Tonel file of one class from the code in t
 
 AgentApiDefineClassExamples < Object: `AgentApi>>defineClass:superclass:instanceVariables:package:`: a new class, and a new shape for one that exists.
   inst: classSideIsRefused definesNewClass emptyInstanceVariablesMeansNone invalidNamesAreErrors redefiningKeepsTheRest unknownSuperclassIsAnError
-AgentApiExamples < Object: Pins the public protocol of `AgentApi`: eleven selectors and no more.
-  inst: apiHasElevenSelectors
+AgentApiExamples < Object: Pins the public protocol of `AgentApi`: twelve selectors and no more.
+  inst: apiHasTwelveSelectors
 AgentApiLookupExamples < Object: The six lookups of `AgentApi`: senders, implementors, references, examples, a class summary and the context pack that composes them.
   inst: assertProjectLinesFirst: classWithoutExamplesSaysSo contextDepthMustBePositive depthOneHasClassAndSenders depthTwoAddsCollaborators examplesCoveringFixtureClass ... (+24)
 AgentApiRunTestsExamples < Object: `AgentApi>>runExample:in:` and `runExamplesIn:` on SUnit tests, and `runExamplesIn:` on more than one class or package.
