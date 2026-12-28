@@ -39,8 +39,8 @@ GtHome (extension)
 
 ## VitifyCode-AgentApi (17 classes)
 
-AgentApi < Object: The one object an agent's script talks to: ten selectors, each answering an `AgentResult`.
-  inst: classSummaryOf: compile:in:category: contextFor:depth: diffSinceBaseline examplesFor: implementorsOf: privateBehaviorNamed: privateCompileProblem:in:source: privateLineAt:in: ... (+4)
+AgentApi < Object: The one object an agent's script talks to: eleven selectors, each answering an `AgentResult`.
+  inst: classSummaryOf: compile:in:category: contextFor:depth: defineClass:superclass:instanceVariables:package: diffSinceBaseline examplesFor: implementorsOf: privateBehaviorNamed: ... (+7)
 AgentChangeBaseline < Object: The baseline of `AgentApi >> diffSinceBaseline`: a snapshot of which methods every class and trait of the image had at one moment, and the list of what differs now.
   class: current hasCurrent reset withFreshDo:
   inst: addChangesOf:since:to: asAgentResult asAgentText changeLines initialize methodsText: take
@@ -88,10 +88,12 @@ AgentTonelExport < Object: Writes the Tonel file of one class from the code in t
   class: directoryForBlock withDirectory:do:
   inst: classNamed: directory: exportClassNamed: exportClassNamed:package: exportMethod: methodsOf:select: nothingExported: sourceDirectoryFor: write:to: writeClass:in: writeExtensionsOf:by:in:
 
-## VitifyCode-AgentApi-Examples (10 classes)
+## VitifyCode-AgentApi-Examples (11 classes)
 
-AgentApiExamples < Object: Pins the public protocol of `AgentApi`: ten selectors and no more.
-  inst: apiHasTenSelectors
+AgentApiDefineClassExamples < Object: `AgentApi>>defineClass:superclass:instanceVariables:package:`: a new class, and a new shape for one that exists.
+  inst: classSideIsRefused definesNewClass emptyInstanceVariablesMeansNone invalidNamesAreErrors redefiningKeepsTheRest unknownSuperclassIsAnError
+AgentApiExamples < Object: Pins the public protocol of `AgentApi`: eleven selectors and no more.
+  inst: apiHasElevenSelectors
 AgentApiLookupExamples < Object: The six lookups of `AgentApi`: senders, implementors, references, examples, a class summary and the context pack that composes them.
   inst: assertProjectLinesFirst: classWithoutExamplesSaysSo contextDepthMustBePositive depthOneHasClassAndSenders depthTwoAddsCollaborators examplesCoveringFixtureClass ... (+24)
 AgentApiWriteRunExamples < Object: The changing and running half of `AgentApi`: `compile:in:category:`, `runExample:in:`, `runExamplesIn:` and `diffSinceBaseline`.
