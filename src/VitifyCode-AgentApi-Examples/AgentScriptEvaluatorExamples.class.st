@@ -295,6 +295,20 @@ AgentScriptEvaluatorExamples >> syntaxErrorAnswersLineAndReason [
 ]
 
 { #category : 'examples' }
+AgentScriptEvaluatorExamples >> undeclaredClassSaysHowToNameIt [
+	"A script is compiled before it runs, so a class it defines itself is not known yet where it names it. The answer says how to name it; seen in the gate runs, where it cost a long script sent twice"
+	<gtExample>
+	| result guide |
+	result := self evaluate: '3 + 4.' , String lf , 'NoSuchClassDefinedYet comment: 7' with: AgentScriptEvaluator new.
+	guide := AgentScriptEvaluator agentGuide.
+	self assert: result isError.
+	self assert: (result text includesSubstring: 'Undeclared variable').
+	self assert: (result text includesSubstring: '(Smalltalk at: #NoSuchClassDefinedYet)').
+	self assert: (guide includesSubstring: '(Smalltalk at: #').
+	^ result
+]
+
+{ #category : 'examples' }
 AgentScriptEvaluatorExamples >> timeoutIsReportedAsError [
 	"The answer is an error that says the script was stopped and after how long, so the agent sends a smaller script instead of waiting"
 	<gtExample>

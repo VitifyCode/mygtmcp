@@ -73,9 +73,11 @@ AgentScriptEvaluator class >> agentGuide [
 		''
 		'- `api compile: ''answer ^ 42'' in: #AgentFixtureCanvas category: ''accessing''` (`compile:in:category:`): compile a method into the class (`''Name class''` for the class side); a syntax error is the answer, and nothing is installed.'
 		'- `api defineClass: #AgentFixtureTriangle superclass: #AgentFixtureShape instanceVariables: ''base height'' package: ''VitifyCode-AgentApi-Fixtures''` (`defineClass:superclass:instanceVariables:package:`): create a class, or give one that exists another superclass and other instance variables; it keeps its methods, its comment and its class side. Do not edit the class file on disk: it is not loaded again.'
-		'- `api runExample: #sampleCanvasAddsUp in: #AgentFixtureExamples` (`runExample:in:`): run one gtExample: pass, fail or error, with the cause.'
-		'- `api runExamplesIn: #AgentFixtureExamples` (`runExamplesIn:`): run every gtExample of a class or a package: the counts, then only the red ones.'
+		'- `api runExample: #sampleCanvasAddsUp in: #AgentFixtureExamples` (`runExample:in:`): run one gtExample, or one test of a TestCase subclass: pass, fail or error, with the cause.'
+		'- `api runExamplesIn: #AgentFixtureExamples` (`runExamplesIn:`): run every gtExample and every SUnit test of a class, a package, a package pattern (`''VitifyCode-Pms-*''`) or several of these separated by spaces: the counts, then only the red ones. Use this to run tests instead of building a TestSuite yourself.'
 		'- `api diffSinceBaseline` (`diffSinceBaseline`): the methods and classes added, changed and removed in the image since the baseline.'
+		''
+		'A script is compiled before it runs, so a class it defines with `defineClass:` is not known yet further down the same script: name it `(Smalltalk at: #Name)` there, or use a second script.'
 		''
 		'## When a script fails'
 		''
@@ -122,7 +124,15 @@ AgentScriptEvaluator >> compileErrorTextFor: aCodeError script: aString [
 		(line between: 1 and: lines size) ifTrue: [
 			stream
 				lf;
-				nextPutAll: (lines at: line) ] ]
+				nextPutAll: (lines at: line) ].
+		(self undeclaredClassNameIn: aCodeError) ifNotNil: [ :name |
+			stream
+				lf;
+				nextPutAll: 'A script is compiled before it runs: if it defines ';
+				nextPutAll: name;
+				nextPutAll: ' itself, name it (Smalltalk at: #';
+				nextPutAll: name;
+				nextPutAll: ') here, or use a second script.' ] ]
 ]
 
 { #category : 'private' }
@@ -274,6 +284,16 @@ AgentScriptEvaluator >> timeout: aDuration [
 { #category : 'private' }
 AgentScriptEvaluator >> timeoutResult [
 	^ AgentResult error: 'Timeout: the script was stopped after ' , timeout asMilliSeconds printString , ' ms. Send a smaller script, or ask for less (a limit, a smaller depth).'
+]
+
+{ #category : 'private' }
+AgentScriptEvaluator >> undeclaredClassNameIn: aCodeError [
+	"The capitalised name the compiler did not know, or nil when the error is of another kind or the name cannot be told"
+	| node name |
+	((aCodeError messageText ifNil: [ '' ]) includesSubstring: 'Undeclared') ifFalse: [ ^ nil ].
+	node := [ aCodeError node ] on: Error do: [ :error | error return: nil ].
+	name := [ node name asString ] on: Error do: [ :error | error return: nil ].
+	^ (name notNil and: [ name notEmpty and: [ name first isUppercase ] ]) ifTrue: [ name ]
 ]
 
 { #category : 'private' }

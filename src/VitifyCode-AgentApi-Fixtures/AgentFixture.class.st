@@ -57,6 +57,11 @@ AgentFixture class >> sendersOf: aSelector [
 ]
 
 { #category : 'scratch examples' }
+AgentFixture class >> scratchTestClassName [
+	^ #AgentFixtureScratchTest
+]
+
+{ #category : 'scratch examples' }
 AgentFixture class >> withScratchExamplesDo: aBlock [
 	"Evaluate aBlock with a class holding one green, one red and one erroring gtExample.
 	The class and its package are removed afterwards, whatever happens."
@@ -77,4 +82,26 @@ AgentFixture class >> withScratchExamplesDo: aBlock [
 			scratch removeFromSystem.
 			(PackageOrganizer default packageNamed: self scratchPackageName ifAbsent: [ nil ])
 				ifNotNil: [ :package | package removeFromSystem ] ]
+]
+
+{ #category : 'scratch examples' }
+AgentFixture class >> withScratchTestsDo: aBlock [
+	"Evaluate aBlock with a TestCase subclass holding one green, one red and one erroring test; the green one needs its setUp.
+	The class is removed afterwards, whatever happens, and its package too when nothing else is in it."
+	| scratch |
+	scratch := (TestCase << self scratchTestClassName slots: { #value }; package: self scratchPackageName) install.
+	^ [ scratch compile: 'setUp
+	super setUp.
+	value := 2' classified: 'running'.
+		scratch compile: 'testGreen
+	self assert: value equals: 2' classified: 'tests'.
+		scratch compile: 'testRed
+	self assert: value equals: 3' classified: 'tests'.
+		scratch compile: 'testErroring
+	^ value / 0' classified: 'tests'.
+		aBlock value: scratch ]
+		ensure: [
+			scratch removeFromSystem.
+			(PackageOrganizer default packageNamed: self scratchPackageName ifAbsent: [ nil ])
+				ifNotNil: [ :package | package definedClasses isEmpty ifTrue: [ package removeFromSystem ] ] ]
 ]

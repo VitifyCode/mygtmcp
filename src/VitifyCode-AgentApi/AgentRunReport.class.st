@@ -16,7 +16,7 @@ Class {
 
 { #category : 'instance creation' }
 AgentRunReport class >> of: aCollectionOfGtExamples titled: aString [
-	"Run the examples, sorted by name, and answer the report; aString names what was run"
+	"Run the examples and the TestCase instances, sorted by name, and answer the report; aString names what was run"
 	^ self new setTitle: aString; run: aCollectionOfGtExamples; yourself
 ]
 
@@ -34,7 +34,9 @@ AgentRunReport >> asAgentText [
 	^ String streamContents: [ :stream |
 		stream
 			print: outcomes size;
-			nextPutAll: (outcomes size = 1 ifTrue: [ ' example in ' ] ifFalse: [ ' examples in ' ]);
+			space;
+			nextPutAll: self noun;
+			nextPutAll: ' in ';
 			nextPutAll: title;
 			nextPutAll: ': ';
 			print: (outcomes count: [ :each | each isPass ]);
@@ -48,9 +50,26 @@ AgentRunReport >> asAgentText [
 			thenDo: [ :each | stream lf; nextPutAll: each asAgentText ] ]
 ]
 
+{ #category : 'private' }
+AgentRunReport >> classNameOf: aGtExampleOrTestCase [
+	^ (aGtExampleOrTestCase isKindOf: TestCase)
+		ifTrue: [ aGtExampleOrTestCase class name ]
+		ifFalse: [ aGtExampleOrTestCase methodClass name ]
+]
+
 { #category : 'testing' }
 AgentRunReport >> isAllGreen [
 	^ outcomes allSatisfy: [ :each | each isPass ]
+]
+
+{ #category : 'private' }
+AgentRunReport >> noun [
+	"What was run, for the first line: examples, tests, or both"
+	| tests |
+	tests := outcomes count: [ :each | each isTest ].
+	tests = 0 ifTrue: [ ^ outcomes size = 1 ifTrue: [ 'example' ] ifFalse: [ 'examples' ] ].
+	tests = outcomes size ifTrue: [ ^ outcomes size = 1 ifTrue: [ 'test' ] ifFalse: [ 'tests' ] ].
+	^ 'examples and tests'
 ]
 
 { #category : 'accessing' }
@@ -63,8 +82,10 @@ AgentRunReport >> outcomes [
 AgentRunReport >> run: aCollectionOfGtExamples [
 	| sorted |
 	sorted := aCollectionOfGtExamples asArray sorted: [ :a :b |
-		a methodClass name < b methodClass name
-			or: [ a methodClass name = b methodClass name and: [ a selector <= b selector ] ] ].
+		| first second |
+		first := self classNameOf: a.
+		second := self classNameOf: b.
+		first < second or: [ first = second and: [ a selector <= b selector ] ] ].
 	outcomes := sorted collect: [ :each | AgentRunOutcome of: each ]
 ]
 
