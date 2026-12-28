@@ -37,10 +37,10 @@ GtHome (extension)
 
 ## MyGtMcp (0 classes)
 
-## VitifyCode-AgentApi (17 classes)
+## VitifyCode-AgentApi (18 classes)
 
 AgentApi < Object: The one object an agent's script talks to: eleven selectors, each answering an `AgentResult`.
-  inst: classSummaryOf: compile:in:category: contextFor:depth: defineClass:superclass:instanceVariables:package: diffSinceBaseline examplesFor: implementorsOf: privateBehaviorNamed: ... (+7)
+  inst: classSummaryOf: compile:in:category: contextFor:depth: defineClass:superclass:instanceVariables:package: diffSinceBaseline examplesFor: implementorsOf: privateBehaviorNamed: ... (+10)
 AgentChangeBaseline < Object: The baseline of `AgentApi >> diffSinceBaseline`: a snapshot of which methods every class and trait of the image had at one moment, and the list of what differs now.
   class: current hasCurrent reset withFreshDo:
   inst: addChangesOf:since:to: asAgentResult asAgentText changeLines initialize methodsText: take
@@ -74,21 +74,23 @@ AgentResult < Object: What every `AgentApi` call answers, and what the agent rea
   inst: beError initialize isError printOn: setText: text truncated
 AgentRunOutcome < Object: What happened when one gtExample ran, as a short text an agent can act on.
   class: of:
-  inst: asAgentResult asAgentText assertEqualsContext exampleContext isError isFail isPass kind line name reason run setExample: shortPrintOf:max: shortened:max: source sourceOfLine:
+  inst: asAgentResult asAgentText assertEqualsContext exampleContext isError isFail isPass isTest kind line name printValueOn: reason run setExample: shortPrintOf:max: shortened:max: ... (+2)
 AgentRunReport < Object: The answer of `AgentApi >> runExamplesIn:`: several gtExamples run one after the other, in the order of their `Class>>selector` names.
   class: of:titled:
-  inst: asAgentResult asAgentText isAllGreen outcomes run: setTitle:
+  inst: asAgentResult asAgentText classNameOf: isAllGreen noun outcomes run: setTitle:
 AgentScriptEvaluator < Object: Evaluates one Smalltalk script for an agent and answers an `AgentResult`.
   class: agentGuide defaultMaxLength defaultTimeout
-  inst: compileErrorTextFor:script: errorResultFor:script: errorTextFor: evaluate: evaluateWithoutTimeout: initialize isCompileError:of: isFailure: isUserRequest: lineFor: lineNumberAt:in: ... (+8)
+  inst: compileErrorTextFor:script: errorResultFor:script: errorTextFor: evaluate: evaluateWithoutTimeout: initialize isCompileError:of: isFailure: isUserRequest: lineFor: lineNumberAt:in: ... (+9)
 AgentScriptFailure < Error: Signalled by the MCP `evaluate` tool when a script's answer is an error `AgentResult`: the way a tool of `ClaudeGtLMcpServer` gets `isError` set on its result.
   class: signalFor:
   inst: result result:
+AgentTestOutcome < AgentRunOutcome: What happened when one SUnit test ran: an `AgentRunOutcome` whose subject is a `TestCase` instance and not a gtExample.
+  inst: exampleContext line name printValueOn: reason run source
 AgentTonelExport < Object: Writes the Tonel file of one class from the code in the image, so the files under `src/` are never behind the image: `AgentTonelExport new exportClassNamed:...
   class: directoryForBlock withDirectory:do:
   inst: classNamed: directory: exportClassNamed: exportClassNamed:package: exportMethod: methodsOf:select: nothingExported: sourceDirectoryFor: write:to: writeClass:in: writeExtensionsOf:by:in:
 
-## VitifyCode-AgentApi-Examples (11 classes)
+## VitifyCode-AgentApi-Examples (12 classes)
 
 AgentApiDefineClassExamples < Object: `AgentApi>>defineClass:superclass:instanceVariables:package:`: a new class, and a new shape for one that exists.
   inst: classSideIsRefused definesNewClass emptyInstanceVariablesMeansNone invalidNamesAreErrors redefiningKeepsTheRest unknownSuperclassIsAnError
@@ -96,6 +98,8 @@ AgentApiExamples < Object: Pins the public protocol of `AgentApi`: eleven select
   inst: apiHasElevenSelectors
 AgentApiLookupExamples < Object: The six lookups of `AgentApi`: senders, implementors, references, examples, a class summary and the context pack that composes them.
   inst: assertProjectLinesFirst: classWithoutExamplesSaysSo contextDepthMustBePositive depthOneHasClassAndSenders depthTwoAddsCollaborators examplesCoveringFixtureClass ... (+24)
+AgentApiRunTestsExamples < Object: `AgentApi>>runExample:in:` and `runExamplesIn:` on SUnit tests, and `runExamplesIn:` on more than one class or package.
+  inst: greenTestAnswersPass packagePatternRunsEveryMatch packageRunMixesExamplesAndTests redTestAnswersExpectedAndActual severalNamesRunTogether testClassRunCountsGreenRedError unknownTestIsAnError
 AgentApiWriteRunExamples < Object: The changing and running half of `AgentApi`: `compile:in:category:`, `runExample:in:`, `runExamplesIn:` and `diffSinceBaseline`.
   inst: addedClassIsOneLine addedExampleAppearsInDiff allGreenRunIsOneLine changedMethodAppearsInDiff classRunCountsGreenRedError compilesNewMethod compilesOnTheClassSide ... (+18)
 AgentCodeMapExamples < Object: What `AgentCodeMap` writes for a list of packages: one line per class, its selectors under it, the same text every time.
@@ -109,14 +113,14 @@ AgentProjectPackagesExamples < Object: What counts as project code, as opposed t
 AgentResultExamples < Object: What every `AgentApi` call answers: text, whether it is an error, whether it was cut.
   inst: errorIsFlagged notImplementedNamesTheSelector shortTextIsKeptWhole sortedListIsDeterministic textIsCappedAtLimit truncatedFlagIsSet
 AgentScriptEvaluatorExamples < Object: What an agent gets back when it sends a script to `AgentScriptEvaluator`, the logic behind the MCP `evaluate` tool: the script's last value as an `AgentResult`.
-  inst: blockingCallLimitIsDocumented debuggersAndWindows deprecationDoesNotStopTheScript evaluate:with: evaluatesExpression guideExampleScriptRuns guideListsEverySelector ... (+13)
+  inst: blockingCallLimitIsDocumented debuggersAndWindows deprecationDoesNotStopTheScript evaluate:with: evaluatesExpression guideExampleScriptRuns guideListsEverySelector ... (+14)
 AgentTonelExportExamples < Object: What `AgentTonelExport` writes: the Tonel file of one class, from the code in the image, so that the files an agent reads are never behind the image.
   inst: compileThroughApiRewritesTonelFile compiledMethodAppearsInTonelFile directoryCanBeSetForABlock emptyExtensionFileIsRemoved exportTouchesOnlyChangedClass ... (+8)
 
 ## VitifyCode-AgentApi-Fixtures (6 classes)
 
 AgentFixture < Object: The entry point of the fixture: a tiny domain with known facts, for examples of code lookups and example runs to assert on.
-  class: classNames implementorsOf: knownImplementorsOfArea knownSendersOfArea scratchClassName scratchPackageName sendersOf: withScratchExamplesDo:
+  class: classNames implementorsOf: knownImplementorsOfArea knownSendersOfArea scratchClassName scratchPackageName scratchTestClassName sendersOf: withScratchExamplesDo: withScratchTestsDo:
 AgentFixtureCanvas < Object: Holds shapes.
   class: sample
   inst: add: initialize largest shapes totalArea
