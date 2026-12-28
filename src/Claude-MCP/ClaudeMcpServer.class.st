@@ -45,6 +45,7 @@ The server registers the following tools via `addAllTools`:
 **Code editing**
 - `defineClass` — define a new class.
 - `defineMethod` — define or update a method on a class.
+- `findInSource` — find the methods whose source contains a text.
 - `evaluate` — evaluate a Smalltalk script and return its last value. The work is `AgentScriptEvaluator`'s: errors, halts, warnings and syntax errors come back flagged as errors, a stuck script is stopped at `evaluateTimeout`, and every call gets an answer. `docs/AGENT-API.md` is the guide for agents.
 
 **Lepiter knowledge base**
@@ -76,6 +77,15 @@ Class {
 	#category : 'Claude-MCP',
 	#package : 'Claude-MCP'
 }
+
+{ #category : 'instance creation' }
+ClaudeMcpServer class >> forScripts [
+	"A server that is not started, with every tool, for AgentApi>>tool:with: to run a tool's block from a script. Its answers are cut at 8000 characters, the most an AgentResult holds."
+	^ self new
+		maxLength: 8000;
+		addAllTools;
+		yourself
+]
 
 { #category : 'accessing' }
 ClaudeMcpServer class >> default [
@@ -148,6 +158,7 @@ ClaudeMcpServer >> addAllTools [
 	self addDefineClassTool.
 	self addDefineMethodTool.
 	self addEvaluateTool.
+	self addFindInSourceTool.
 	self addGetPackageInfoTool.
 	self addGetExamplesTool.
 	self addListPagesTool.
@@ -250,6 +261,33 @@ ClaudeMcpServer >> addGetExamplesTool [
 						examples do: [:m |
 							s nextPutAll: m methodClass name; nextPutAll: '>>#'; nextPutAll: m selector; cr.
 							s nextPutAll: '  '; nextPutAll: (m sourceCode lines first: (3 min: m sourceCode lines size)) asString; cr; cr ]] ] ])
+]
+
+{ #category : 'tools' }
+ClaudeMcpServer >> addFindInSourceTool [
+	self addTool: (ClaudeMcpTextTool new
+		name: 'findInSource';
+		parameters: {'text'. 'scope'};
+		description: 'Finds the methods whose source contains a text. text is the text to look for, case-sensitive. scope is optional: a package name or a pattern with a star (e.g. "VitifyCode-Pms-*", or "*" for the whole image, which is slow); without it the project packages are searched (everything outside the Glamorous Toolkit and Pharo distribution). Returns one ClassName>>#selector per line, at most 200.';
+		block: [ :functionCall |
+			| args text scope packages found |
+			args := functionCall arguments.
+			text := (args at: 'text') asString.
+			scope := (args at: 'scope' ifAbsent: [ '' ]) ifNil: [ '' ].
+			packages := scope isEmpty
+				ifTrue: [ PackageOrganizer default packages select: [ :each | AgentProjectPackages default isProject: each ] ]
+				ifFalse: [ PackageOrganizer default packages select: [ :each | scope match: each name ] ].
+			found := ((packages flatCollect: [ :each | each methods ])
+				select: [ :each | each sourceCode includesSubstring: text ])
+				collect: [ :each | each methodClass name, '>>#', each selector ].
+			found := found asSet asSortedCollection asArray.
+			found isEmpty
+				ifTrue: [ 'No method contains: ', text ]
+				ifFalse: [
+					(String lf join: (found first: (200 min: found size))),
+						(found size > 200
+							ifTrue: [ String lf, '... ', (found size - 200) printString, ' more: narrow the scope or the text' ]
+							ifFalse: [ '' ]) ] ])
 ]
 
 { #category : 'tools' }
@@ -654,6 +692,17 @@ ClaudeMcpServer >> isRunning [
 	^ server isRunning
 ]
 
+{ #category : 'tools' }
+ClaudeMcpServer >> answerOfTool: aToolName arguments: aDictionary [
+	"Run the block of one of my tools as a tools/call would, and answer its text. For scripts: AgentApi>>tool:with:. An error of the tool is passed on."
+	| tool call |
+	tool := server detectToolNamed: aToolName.
+	call := GtLFunctionToolCall new
+		name: aToolName;
+		rawArguments: aDictionary.
+	^ (tool performToolCall: call) model asString
+]
+
 { #category : 'accessing' }
 ClaudeMcpServer >> maxLength [
 	^ maxLength
@@ -726,6 +775,12 @@ ClaudeMcpServer >> start [
 ClaudeMcpServer >> stop [
 	server stop.
 	self announcer announce: ClaudeMcpServerStopped new
+]
+
+{ #category : 'tools' }
+ClaudeMcpServer >> toolNames [
+	"The names of my tools, sorted"
+	^ (server tools collect: [ :each | each name ]) asSortedCollection asArray
 ]
 
 { #category : 'utilities' }

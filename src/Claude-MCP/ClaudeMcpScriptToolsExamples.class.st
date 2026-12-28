@@ -29,7 +29,7 @@ ClaudeMcpScriptToolsExamples >> findInSourceListsMethods [
 	api := AgentApi new.
 	everywhere := api tool: 'findInSource' with: { 'text' -> 'knownSendersOfArea' }.
 	scoped := api tool: 'findInSource' with: { 'text' -> 'knownSendersOfArea'. 'scope' -> 'VitifyCode-AgentApi-Fixtures' }.
-	none := api tool: 'findInSource' with: { 'text' -> 'zzNoMethodSaysThis', 'AtAll' }.
+	none := api tool: 'findInSource' with: { 'text' -> ('zzNoMethodSaysThis', 'AtAll') }.
 	self assert: everywhere isError not.
 	self assert: (everywhere text lines includes: 'AgentFixture class>>#knownSendersOfArea').
 	self assert: (everywhere text lines anySatisfy: [ :each | each beginsWith: 'AgentFixtureExamples>>#' ]).

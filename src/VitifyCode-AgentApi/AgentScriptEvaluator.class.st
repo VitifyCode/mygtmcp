@@ -31,7 +31,7 @@ Class {
 
 { #category : 'documentation' }
 AgentScriptEvaluator class >> agentGuide [
-	"The guide for agents, as markdown: how to send a script, the eleven AgentApi selectors with one line each, what an error looks like and what the timeout cannot stop. docs/AGENT-API.md is this text; AgentScriptEvaluatorExamples>>guideListsEverySelector keeps it in step with AgentApi"
+	"The guide for agents, as markdown: how to send a script, the twelve AgentApi selectors with one line each, what an error looks like and what the timeout cannot stop. docs/AGENT-API.md is this text; AgentScriptEvaluatorExamples>>guideListsEverySelector keeps it in step with AgentApi"
 	^ String lf join: #(
 		'# AgentApi: a guide for agents'
 		''
@@ -56,7 +56,7 @@ AgentScriptEvaluator class >> agentGuide [
 		''
 		'Ask for several things in one script, as here, instead of one call for each.'
 		''
-		'## The eleven selectors'
+		'## The twelve selectors'
 		''
 		'Class and selector arguments are symbols or strings. Each selector answers an `AgentResult`. An unknown class or selector is an answer, not an exception. A selector that is not built yet answers the error `not implemented: <selector>`.'
 		''
@@ -78,6 +78,10 @@ AgentScriptEvaluator class >> agentGuide [
 		'- `api diffSinceBaseline` (`diffSinceBaseline`): the methods and classes added, changed and removed in the image since the baseline.'
 		''
 		'A script is compiled before it runs, so a class it defines with `defineClass:` is not known yet further down the same script: name it `(Smalltalk at: #Name)` there, or use a second script.'
+		''
+		'The MCP tools:'
+		''
+		'- `api tool: ''getMethodSource'' with: { ''methodReference'' -> ''AgentFixtureCircle>>#area'' }` (`tool:with:`): call any gtmcp tool you have, except evaluate, from a script, with the same name and the same arguments, and get its text. Use the tools for what they do (the source of a method, a package''s classes, references, Lepiter pages, `findInSource` to search method sources for a text) instead of writing a loop over the image, which is slow. Several tool calls fit in one script.'
 		''
 		'## When a script fails'
 		''
