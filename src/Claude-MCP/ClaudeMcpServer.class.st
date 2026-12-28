@@ -268,7 +268,7 @@ ClaudeMcpServer >> addFindInSourceTool [
 	self addTool: (ClaudeMcpTextTool new
 		name: 'findInSource';
 		parameters: {'text'. 'scope'};
-		description: 'Finds the methods whose source contains a text. text is the text to look for, case-sensitive. scope is optional: a package name or a pattern with a star (e.g. "VitifyCode-Pms-*", or "*" for the whole image, which is slow); without it the project packages are searched (everything outside the Glamorous Toolkit and Pharo distribution). Returns one ClassName>>#selector per line, at most 200.';
+		description: 'Finds the methods whose source contains a text. text is the text to look for, case-sensitive. scope is a package name or a pattern with a star (e.g. "VitifyCode-Pms-*", or "*" for the whole image, which is slow), or an empty string for the project packages (everything outside the Glamorous Toolkit and Pharo distribution). Returns one ClassName>>#selector per line, at most 200.';
 		block: [ :functionCall |
 			| args text scope packages found |
 			args := functionCall arguments.
@@ -364,32 +364,28 @@ ClaudeMcpServer >> addGetReferencesTool [
 		parameters: {'name'. 'type'};
 		description: 'Gets references to a name. Type can be "class" (all references to a class) or "selector" (all senders of a selector). Returns a list of method references.';
 		block: [ :functionCall |
-			| args name type results |
+			| args name type |
 			args := functionCall arguments.
 			name := args at: 'name'.
 			type := args at: 'type'.
-			
-			results := [
-				type = 'class'
-					ifTrue: [
-						| classSymbol theClass binding |
-						classSymbol := name asSymbol.
-						(Smalltalk globals includesKey: classSymbol)
-							ifFalse: [ ^ 'Class not found: ', name ].
-						theClass := Smalltalk globals at: classSymbol.
-						binding := theClass binding.
-						SystemNavigation default allReferencesTo: binding ]
-					ifFalse: [ type = 'selector'
-						ifTrue: [
-							SystemNavigation default allSendersOf: name asSymbol ]
-						ifFalse: [ ^ 'Invalid type: ', type, '. Must be "class" or "selector".' ] ]
-			] on: Error do: [ :e | ^ 'Error finding references: ', e messageText ].
-			
-			results isEmpty
-				ifTrue: [ 'No references found' ]
+			"No ^ in here: this method has returned long before the block runs, so a ^ would raise BlockCannotReturn"
+			[ (type = 'class' and: [ (Smalltalk globals includesKey: name asSymbol) not ])
+				ifTrue: [ 'Class not found: ', name ]
 				ifFalse: [
-					Character cr join: (results collect: [ :method |
-						method methodClass name, '>>#', method selector ]) ] ])
+					(#('class' 'selector') includes: type)
+						ifFalse: [ 'Invalid type: ', type, '. Must be "class" or "selector".' ]
+						ifTrue: [
+							| results |
+							results := type = 'class'
+								ifTrue: [ SystemNavigation default allReferencesTo: (Smalltalk globals at: name asSymbol) binding ]
+								ifFalse: [ SystemNavigation default allSendersOf: name asSymbol ].
+							results isEmpty
+								ifTrue: [ 'No references found' ]
+								ifFalse: [
+									Character cr join: (results collect: [ :method |
+										method methodClass name, '>>#', method selector ]) ] ] ] ]
+				on: Error
+				do: [ :e | e return: 'Error finding references: ', e messageText asString ] ])
 ]
 
 { #category : 'tools' }

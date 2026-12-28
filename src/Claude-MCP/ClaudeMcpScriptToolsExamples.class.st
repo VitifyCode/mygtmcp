@@ -27,15 +27,30 @@ ClaudeMcpScriptToolsExamples >> findInSourceListsMethods [
 	<gtExample>
 	| api everywhere scoped none |
 	api := AgentApi new.
-	everywhere := api tool: 'findInSource' with: { 'text' -> 'knownSendersOfArea' }.
+	everywhere := api tool: 'findInSource' with: { 'text' -> 'knownSendersOfArea'. 'scope' -> '' }.
 	scoped := api tool: 'findInSource' with: { 'text' -> 'knownSendersOfArea'. 'scope' -> 'VitifyCode-AgentApi-Fixtures' }.
-	none := api tool: 'findInSource' with: { 'text' -> ('zzNoMethodSaysThis', 'AtAll') }.
+	none := api tool: 'findInSource' with: { 'text' -> ('zzNoMethodSaysThis', 'AtAll'). 'scope' -> '' }.
 	self assert: everywhere isError not.
 	self assert: (everywhere text lines includes: 'AgentFixture class>>#knownSendersOfArea').
 	self assert: (everywhere text lines anySatisfy: [ :each | each beginsWith: 'AgentFixtureExamples>>#' ]).
 	self assert: scoped text lines asArray equals: #('AgentFixture class>>#knownSendersOfArea').
 	self assert: none text equals: 'No method contains: zzNoMethodSaysThisAtAll'.
 	^ everywhere
+]
+
+{ #category : 'examples' }
+ClaudeMcpScriptToolsExamples >> getReferencesAnswersItsRefusals [
+	"An unknown class and an invalid type are answers of getReferences, as its description says, and not a BlockCannotReturn"
+	<gtExample>
+	| api unknown invalid found |
+	api := AgentApi new.
+	unknown := api tool: 'getReferences' with: { 'name' -> 'NoSuchClassAnywhere'. 'type' -> 'class' }.
+	invalid := api tool: 'getReferences' with: { 'name' -> 'area'. 'type' -> 'method' }.
+	found := api tool: 'getReferences' with: { 'name' -> 'AgentFixtureCircle'. 'type' -> 'class' }.
+	self assert: unknown text equals: 'Class not found: NoSuchClassAnywhere'.
+	self assert: (invalid text beginsWith: 'Invalid type: method').
+	self assert: (found text includesSubstring: '>>#').
+	^ found
 ]
 
 { #category : 'examples' }
