@@ -1,12 +1,13 @@
 "
-The one object an agent's script talks to: eleven selectors, each answering an `AgentResult`.
+The one object an agent's script talks to: twelve selectors, each answering an `AgentResult`.
 
 Looking up: `sendersOf:limit:`, `implementorsOf:`, `referencesTo:`, `examplesFor:`, `classSummaryOf:`, `contextFor:depth:`.
 Changing and running: `compile:in:category:`, `defineClass:superclass:instanceVariables:package:`, `runExample:in:`, `runExamplesIn:`, `diffSinceBaseline`.
+The MCP tools: `tool:with:`.
 
 The lookups are done by `AgentLookup`; running examples and SUnit tests answers through `AgentRunOutcome`, `AgentTestOutcome` and `AgentRunReport`; the diff comes from `AgentChangeBaseline`; a compile or a class definition also rewrites the class's Tonel file through `AgentTonelExport`. A script reaches this object through the MCP `evaluate` tool (`AgentScriptEvaluator`); `docs/AGENT-API.md` is the guide for agents.
 
-The protocol is fixed. To add a selector or change what one takes, change `AgentApiExamples>>apiHasElevenSelectors` first, on its own.
+The protocol is fixed. To add a selector or change what one takes, change `AgentApiExamples>>apiHasTwelveSelectors` first, on its own.
 
 Class and selector arguments are symbols or strings. Helper methods that are not part of the protocol start with `private`.
 "
@@ -220,4 +221,24 @@ AgentApi >> sendersOf: aSelector limit: anInteger [
 	"The methods that send aSelector, one Class>>selector line each under a header with the count, at most anInteger of them.
 	Project packages come first, then the rest, each group sorted. A project package is one outside the GT and Pharo distribution; the rule is in AgentProjectPackages, and it does not ask Iceberg, so it holds whether or not the repository is registered with it."
 	^ AgentLookup new sendersResultOf: aSelector limit: anInteger
+]
+
+{ #category : 'the MCP tools' }
+AgentApi >> tool: aToolName with: aCollectionOfAssociations [
+	"Call one of the MCP server's tools from a script, with the name and the arguments it has as an MCP tool (associations, or a dictionary), and answer its text. The tool's own block runs, so the answer is the one the MCP call gives. evaluate is refused: the script is already in it. An unknown name is answered with the names there are; a tool that fails is an error answer."
+	| serverClass server name names arguments |
+	name := aToolName asString.
+	name = 'evaluate'
+		ifTrue: [ ^ AgentResult error: 'evaluate is the tool this script runs in: write the code in the script' ].
+	serverClass := Smalltalk globals at: #ClaudeMcpServer ifAbsent: [ ^ AgentResult error: 'no MCP server in this image' ].
+	^ [ server := serverClass forScripts.
+		names := server toolNames copyWithout: 'evaluate'.
+		(names includes: name)
+			ifFalse: [ AgentResult error: 'unknown tool: ', name, '. Tools: ', (', ' join: names) ]
+			ifTrue: [
+				arguments := Dictionary new.
+				(aCollectionOfAssociations ifNil: [ #() ]) associationsDo: [ :each | arguments at: each key asString put: each value ].
+				AgentResult text: (server answerOfTool: name arguments: arguments) ] ]
+		on: Error
+		do: [ :problem | problem return: (AgentResult error: name, ' failed: ', problem class name, ': ', (problem messageText ifNil: [ problem description ])) ]
 ]

@@ -45,6 +45,7 @@ The server registers the following tools via `addAllTools`:
 **Code editing**
 - `defineClass` — define a new class.
 - `defineMethod` — define or update a method on a class.
+- `findInSource` — find the methods whose source contains a text.
 - `evaluate` — evaluate a Smalltalk script and return its last value. The work is `AgentScriptEvaluator`'s: errors, halts, warnings and syntax errors come back flagged as errors, a stuck script is stopped at `evaluateTimeout`, and every call gets an answer. `docs/AGENT-API.md` is the guide for agents.
 
 **Lepiter knowledge base**
@@ -76,6 +77,15 @@ Class {
 	#category : 'Claude-MCP',
 	#package : 'Claude-MCP'
 }
+
+{ #category : 'instance creation' }
+ClaudeMcpServer class >> forScripts [
+	"A server that is not started, with every tool, for AgentApi>>tool:with: to run a tool's block from a script. Its answers are cut at 8000 characters, the most an AgentResult holds."
+	^ self new
+		maxLength: 8000;
+		addAllTools;
+		yourself
+]
 
 { #category : 'accessing' }
 ClaudeMcpServer class >> default [
@@ -148,6 +158,7 @@ ClaudeMcpServer >> addAllTools [
 	self addDefineClassTool.
 	self addDefineMethodTool.
 	self addEvaluateTool.
+	self addFindInSourceTool.
 	self addGetPackageInfoTool.
 	self addGetExamplesTool.
 	self addListPagesTool.
@@ -253,6 +264,33 @@ ClaudeMcpServer >> addGetExamplesTool [
 ]
 
 { #category : 'tools' }
+ClaudeMcpServer >> addFindInSourceTool [
+	self addTool: (ClaudeMcpTextTool new
+		name: 'findInSource';
+		parameters: {'text'. 'scope'};
+		description: 'Finds the methods whose source contains a text. text is the text to look for, case-sensitive. scope is a package name or a pattern with a star (e.g. "VitifyCode-Pms-*", or "*" for the whole image, which is slow), or an empty string for the project packages (everything outside the Glamorous Toolkit and Pharo distribution). Returns one ClassName>>#selector per line, at most 200.';
+		block: [ :functionCall |
+			| args text scope packages found |
+			args := functionCall arguments.
+			text := (args at: 'text') asString.
+			scope := (args at: 'scope' ifAbsent: [ '' ]) ifNil: [ '' ].
+			packages := scope isEmpty
+				ifTrue: [ PackageOrganizer default packages select: [ :each | AgentProjectPackages default isProject: each ] ]
+				ifFalse: [ PackageOrganizer default packages select: [ :each | scope match: each name ] ].
+			found := ((packages flatCollect: [ :each | each methods ])
+				select: [ :each | each sourceCode includesSubstring: text ])
+				collect: [ :each | each methodClass name, '>>#', each selector ].
+			found := found asSet asSortedCollection asArray.
+			found isEmpty
+				ifTrue: [ 'No method contains: ', text ]
+				ifFalse: [
+					(String lf join: (found first: (200 min: found size))),
+						(found size > 200
+							ifTrue: [ String lf, '... ', (found size - 200) printString, ' more: narrow the scope or the text' ]
+							ifFalse: [ '' ]) ] ])
+]
+
+{ #category : 'tools' }
 ClaudeMcpServer >> addGetImplementorsTool [
 	self addTool: (ClaudeMcpTextTool new
 		name: 'getImplementors';
@@ -326,32 +364,28 @@ ClaudeMcpServer >> addGetReferencesTool [
 		parameters: {'name'. 'type'};
 		description: 'Gets references to a name. Type can be "class" (all references to a class) or "selector" (all senders of a selector). Returns a list of method references.';
 		block: [ :functionCall |
-			| args name type results |
+			| args name type |
 			args := functionCall arguments.
 			name := args at: 'name'.
 			type := args at: 'type'.
-			
-			results := [
-				type = 'class'
-					ifTrue: [
-						| classSymbol theClass binding |
-						classSymbol := name asSymbol.
-						(Smalltalk globals includesKey: classSymbol)
-							ifFalse: [ ^ 'Class not found: ', name ].
-						theClass := Smalltalk globals at: classSymbol.
-						binding := theClass binding.
-						SystemNavigation default allReferencesTo: binding ]
-					ifFalse: [ type = 'selector'
-						ifTrue: [
-							SystemNavigation default allSendersOf: name asSymbol ]
-						ifFalse: [ ^ 'Invalid type: ', type, '. Must be "class" or "selector".' ] ]
-			] on: Error do: [ :e | ^ 'Error finding references: ', e messageText ].
-			
-			results isEmpty
-				ifTrue: [ 'No references found' ]
+			"No ^ in here: this method has returned long before the block runs, so a ^ would raise BlockCannotReturn"
+			[ (type = 'class' and: [ (Smalltalk globals includesKey: name asSymbol) not ])
+				ifTrue: [ 'Class not found: ', name ]
 				ifFalse: [
-					Character cr join: (results collect: [ :method |
-						method methodClass name, '>>#', method selector ]) ] ])
+					(#('class' 'selector') includes: type)
+						ifFalse: [ 'Invalid type: ', type, '. Must be "class" or "selector".' ]
+						ifTrue: [
+							| results |
+							results := type = 'class'
+								ifTrue: [ SystemNavigation default allReferencesTo: (Smalltalk globals at: name asSymbol) binding ]
+								ifFalse: [ SystemNavigation default allSendersOf: name asSymbol ].
+							results isEmpty
+								ifTrue: [ 'No references found' ]
+								ifFalse: [
+									Character cr join: (results collect: [ :method |
+										method methodClass name, '>>#', method selector ]) ] ] ] ]
+				on: Error
+				do: [ :e | e return: 'Error finding references: ', e messageText asString ] ])
 ]
 
 { #category : 'tools' }
@@ -654,6 +688,17 @@ ClaudeMcpServer >> isRunning [
 	^ server isRunning
 ]
 
+{ #category : 'tools' }
+ClaudeMcpServer >> answerOfTool: aToolName arguments: aDictionary [
+	"Run the block of one of my tools as a tools/call would, and answer its text. For scripts: AgentApi>>tool:with:. An error of the tool is passed on."
+	| tool call |
+	tool := server detectToolNamed: aToolName.
+	call := GtLFunctionToolCall new
+		name: aToolName;
+		rawArguments: aDictionary.
+	^ (tool performToolCall: call) model asString
+]
+
 { #category : 'accessing' }
 ClaudeMcpServer >> maxLength [
 	^ maxLength
@@ -726,6 +771,12 @@ ClaudeMcpServer >> start [
 ClaudeMcpServer >> stop [
 	server stop.
 	self announcer announce: ClaudeMcpServerStopped new
+]
+
+{ #category : 'tools' }
+ClaudeMcpServer >> toolNames [
+	"The names of my tools, sorted"
+	^ (server tools collect: [ :each | each name ]) asSortedCollection asArray
 ]
 
 { #category : 'utilities' }
