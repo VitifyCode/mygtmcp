@@ -77,7 +77,7 @@ AgentRunOutcome < Object: What happened when one gtExample ran, as a short text 
   inst: asAgentResult asAgentText assertEqualsContext exampleContext isError isFail isPass isTest kind line name printValueOn: reason run setExample: shortPrintOf:max: shortened:max: ... (+2)
 AgentRunReport < Object: The answer of `AgentApi >> runExamplesIn:`: several gtExamples run one after the other, in the order of their `Class>>selector` names.
   class: of:titled:
-  inst: asAgentResult asAgentText classNameOf: isAllGreen noun outcomes run: setTitle:
+  inst: asAgentResult asAgentText classNameOf: isAllGreen isSlow noun outcomes run: seconds: setTitle: slowText slowThreshold slowThreshold:
 AgentScriptEvaluator < Object: Evaluates one Smalltalk script for an agent and answers an `AgentResult`.
   class: agentGuide defaultMaxLength defaultTimeout
   inst: compileErrorTextFor:script: errorResultFor:script: errorTextFor: evaluate: evaluateWithoutTimeout: initialize isCompileError:of: isFailure: isUserRequest: lineFor: lineNumberAt:in: ... (+9)
@@ -99,7 +99,7 @@ AgentApiExamples < Object: Pins the public protocol of `AgentApi`: eleven select
 AgentApiLookupExamples < Object: The six lookups of `AgentApi`: senders, implementors, references, examples, a class summary and the context pack that composes them.
   inst: assertProjectLinesFirst: classWithoutExamplesSaysSo contextDepthMustBePositive depthOneHasClassAndSenders depthTwoAddsCollaborators examplesCoveringFixtureClass ... (+24)
 AgentApiRunTestsExamples < Object: `AgentApi>>runExample:in:` and `runExamplesIn:` on SUnit tests, and `runExamplesIn:` on more than one class or package.
-  inst: greenTestAnswersPass packagePatternRunsEveryMatch packageRunMixesExamplesAndTests redTestAnswersExpectedAndActual severalNamesRunTogether testClassRunCountsGreenRedError unknownTestIsAnError
+  inst: greenTestAnswersPass packagePatternRunsEveryMatch packageRunMixesExamplesAndTests redTestAnswersExpectedAndActual severalNamesRunTogether slowRunSaysWhereTheTimeWent ... (+2)
 AgentApiWriteRunExamples < Object: The changing and running half of `AgentApi`: `compile:in:category:`, `runExample:in:`, `runExamplesIn:` and `diffSinceBaseline`.
   inst: addedClassIsOneLine addedExampleAppearsInDiff allGreenRunIsOneLine changedMethodAppearsInDiff classRunCountsGreenRedError compilesNewMethod compilesOnTheClassSide ... (+18)
 AgentCodeMapExamples < Object: What `AgentCodeMap` writes for a list of packages: one line per class, its selectors under it, the same text every time.

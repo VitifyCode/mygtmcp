@@ -8,7 +8,9 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'title',
-		'outcomes'
+		'outcomes',
+		'durations',
+		'slowThreshold'
 	],
 	#category : 'VitifyCode-AgentApi',
 	#package : 'VitifyCode-AgentApi'
@@ -47,7 +49,8 @@ AgentRunReport >> asAgentText [
 			nextPutAll: ' error'.
 		outcomes
 			reject: [ :each | each isPass ]
-			thenDo: [ :each | stream lf; nextPutAll: each asAgentText ] ]
+			thenDo: [ :each | stream lf; nextPutAll: each asAgentText ].
+		self isSlow ifTrue: [ stream lf; nextPutAll: self slowText ] ]
 ]
 
 { #category : 'private' }
@@ -60,6 +63,12 @@ AgentRunReport >> classNameOf: aGtExampleOrTestCase [
 { #category : 'testing' }
 AgentRunReport >> isAllGreen [
 	^ outcomes allSatisfy: [ :each | each isPass ]
+]
+
+{ #category : 'testing' }
+AgentRunReport >> isSlow [
+	"Whether the run took at least the threshold, so that the answer should say where the time went"
+	^ (durations inject: 0 into: [ :sum :each | sum + each value ]) >= self slowThreshold asMilliSeconds
 ]
 
 { #category : 'private' }
@@ -86,10 +95,49 @@ AgentRunReport >> run: aCollectionOfGtExamples [
 		first := self classNameOf: a.
 		second := self classNameOf: b.
 		first < second or: [ first = second and: [ a selector <= b selector ] ] ].
-	outcomes := sorted collect: [ :each | AgentRunOutcome of: each ]
+	durations := OrderedCollection new.
+	outcomes := sorted collect: [ :each |
+		| outcome |
+		durations add: (self classNameOf: each) -> [ outcome := AgentRunOutcome of: each ] timeToRun asMilliSeconds.
+		outcome ]
+]
+
+{ #category : 'private' }
+AgentRunReport >> seconds: milliseconds [
+	"Milliseconds as seconds with one decimal"
+	^ (milliseconds / 1000) asFloat printShowingDecimalPlaces: 1
 ]
 
 { #category : 'private' }
 AgentRunReport >> setTitle: aString [
 	title := aString
+]
+
+{ #category : 'accessing' }
+AgentRunReport >> slowText [
+	"How long the run took and the three classes that took longest, on one line"
+	| byClass slowest |
+	byClass := Dictionary new.
+	durations do: [ :each | byClass at: each key put: (byClass at: each key ifAbsent: [ 0 ]) + each value ].
+	slowest := byClass associations sorted: [ :a :b | a value > b value or: [ a value = b value and: [ a key <= b key ] ] ].
+	^ String streamContents: [ :stream |
+		stream
+			nextPutAll: 'took ';
+			nextPutAll: (self seconds: (byClass inject: 0 into: [ :sum :each | sum + each ]));
+			nextPutAll: ' s; slowest: '.
+		(slowest first: (3 min: slowest size))
+			do: [ :each | stream nextPutAll: each key; space; nextPutAll: (self seconds: each value); nextPutAll: ' s' ]
+			separatedBy: [ stream nextPutAll: ', ' ].
+		stream nextPutAll: '. Name fewer classes or packages to wait less.' ]
+]
+
+{ #category : 'accessing' }
+AgentRunReport >> slowThreshold [
+	"A run longer than this says where the time went; five seconds unless set"
+	^ slowThreshold ifNil: [ 5 seconds ]
+]
+
+{ #category : 'accessing' }
+AgentRunReport >> slowThreshold: aDuration [
+	slowThreshold := aDuration
 ]
