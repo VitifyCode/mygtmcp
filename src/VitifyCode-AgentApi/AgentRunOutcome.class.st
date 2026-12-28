@@ -25,9 +25,10 @@ Class {
 }
 
 { #category : 'instance creation' }
-AgentRunOutcome class >> of: aGtExample [
-	"Run aGtExample and answer what happened"
-	^ self new setExample: aGtExample; run; yourself
+AgentRunOutcome class >> of: aGtExampleOrTestCase [
+	"Run a gtExample, or a TestCase instance, and answer what happened"
+	^ ((aGtExampleOrTestCase isKindOf: TestCase) ifTrue: [ AgentTestOutcome ] ifFalse: [ AgentRunOutcome ]) new
+		setExample: aGtExampleOrTestCase; run; yourself
 ]
 
 { #category : 'converting' }
@@ -44,7 +45,7 @@ AgentRunOutcome >> asAgentText [
 	^ String streamContents: [ :stream |
 		stream nextPutAll: kind; space; nextPutAll: self name.
 		self isPass
-			ifTrue: [ stream nextPutAll: ' -> '; nextPutAll: (self shortPrintOf: value max: 60) ]
+			ifTrue: [ self printValueOn: stream ]
 			ifFalse: [
 				| line |
 				line := self line.
@@ -89,6 +90,12 @@ AgentRunOutcome >> isPass [
 	^ kind = 'pass'
 ]
 
+{ #category : 'testing' }
+AgentRunOutcome >> isTest [
+	"Whether what ran is an SUnit test and not a gtExample"
+	^ example isKindOf: TestCase
+]
+
 { #category : 'accessing' }
 AgentRunOutcome >> kind [
 	"'pass', 'fail' or 'error'"
@@ -107,6 +114,12 @@ AgentRunOutcome >> line [
 AgentRunOutcome >> name [
 	"Class>>selector of the example"
 	^ example methodClass name, '>>', example selector
+]
+
+{ #category : 'private' }
+AgentRunOutcome >> printValueOn: aStream [
+	"What a pass answered, after the name"
+	aStream nextPutAll: ' -> '; nextPutAll: (self shortPrintOf: value max: 60)
 ]
 
 { #category : 'accessing' }

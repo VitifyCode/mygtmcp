@@ -4,7 +4,7 @@ The one object an agent's script talks to: eleven selectors, each answering an `
 Looking up: `sendersOf:limit:`, `implementorsOf:`, `referencesTo:`, `examplesFor:`, `classSummaryOf:`, `contextFor:depth:`.
 Changing and running: `compile:in:category:`, `defineClass:superclass:instanceVariables:package:`, `runExample:in:`, `runExamplesIn:`, `diffSinceBaseline`.
 
-The lookups are done by `AgentLookup`; running examples answers through `AgentRunOutcome` and `AgentRunReport`; the diff comes from `AgentChangeBaseline`; a compile or a class definition also rewrites the class's Tonel file through `AgentTonelExport`. A script reaches this object through the MCP `evaluate` tool (`AgentScriptEvaluator`); `docs/AGENT-API.md` is the guide for agents.
+The lookups are done by `AgentLookup`; running examples and SUnit tests answers through `AgentRunOutcome`, `AgentTestOutcome` and `AgentRunReport`; the diff comes from `AgentChangeBaseline`; a compile or a class definition also rewrites the class's Tonel file through `AgentTonelExport`. A script reaches this object through the MCP `evaluate` tool (`AgentScriptEvaluator`); `docs/AGENT-API.md` is the guide for agents.
 
 The protocol is fixed. To add a selector or change what one takes, change `AgentApiExamples>>apiHasElevenSelectors` first, on its own.
 
@@ -116,6 +116,19 @@ AgentApi >> privateBehaviorNamed: aName [
 ]
 
 { #category : 'private' }
+AgentApi >> privateClassesNamed: aName [
+	"The classes a name stands for: the class of that name, else the classes of the package of that name, else, with a star, those of every package it matches. A string saying what is wrong when there is none."
+	| matching |
+	(self privateBehaviorNamed: aName) ifNotNil: [ :class | ^ { class instanceSide } ].
+	(PackageOrganizer default packageNamed: aName ifAbsent: [ nil ])
+		ifNotNil: [ :package | ^ package definedClasses asArray ].
+	(aName includes: $*) ifFalse: [ ^ 'unknown class or package: ', aName ].
+	matching := PackageOrganizer default packages select: [ :each | aName match: each name ].
+	matching isEmpty ifTrue: [ ^ 'no package matches: ', aName ].
+	^ (matching asArray sorted: [ :a :b | a name <= b name ]) flatCollect: [ :each | each definedClasses asArray ]
+]
+
+{ #category : 'private' }
 AgentApi >> privateCompileProblem: aProblem in: aClass source: aSourceString [
 	"The error answer for a failed compile: what, where, the compiler's reason, then the offending line.
 	In this GT a syntax error is an OCCodeError and an unknown name an OCUndeclaredVariableWarning; both know their position in the source."
@@ -139,6 +152,11 @@ AgentApi >> privateIsIdentifier: aString startingUppercase: aBoolean [
 ]
 
 { #category : 'private' }
+AgentApi >> privateIsTestClass: aClass [
+	^ aClass isClass and: [ aClass isMeta not and: [ aClass inheritsFrom: TestCase ] ]
+]
+
+{ #category : 'private' }
 AgentApi >> privateLineAt: aPosition in: aSourceString [
 	"The line number, from 1, of the character at aPosition; line ends are cr, lf or crlf"
 	| line |
@@ -152,6 +170,15 @@ AgentApi >> privateLineAt: aPosition in: aSourceString [
 	^ line
 ]
 
+{ #category : 'private' }
+AgentApi >> privateRunnablesOf: aClass [
+	"The gtExamples of the class, and one TestCase instance for each of its tests when it is a concrete TestCase subclass"
+	^ aClass gtExamples asArray,
+		(((self privateIsTestClass: aClass) and: [ aClass isAbstract not ])
+			ifTrue: [ aClass buildSuite tests asArray ]
+			ifFalse: [ #() ])
+]
+
 { #category : 'looking up' }
 AgentApi >> referencesTo: aClassName [
 	"The methods that refer to the class, one Class>>selector line each under a header with the count, project packages first. An unknown class answers the close class names."
@@ -160,10 +187,12 @@ AgentApi >> referencesTo: aClassName [
 
 { #category : 'changing and running' }
 AgentApi >> runExample: aSelector in: aClassName [
-	"Run one gtExample and answer pass, fail (with the line, expected and actual) or error (with the line and the error). A fail or an error is an error answer, and so is a class, a selector or a method that is not an example."
+	"Run one gtExample, or one test of a TestCase subclass with its setUp and tearDown, and answer pass, fail (with the line, expected and actual) or error (with the line and the error). A fail or an error is an error answer, and so is a class, a selector or a method that is neither an example nor a test."
 	| class example |
 	class := self privateBehaviorNamed: aClassName.
 	class ifNil: [ ^ AgentResult error: 'unknown class: ', aClassName asString ].
+	((self privateIsTestClass: class) and: [ class allTestSelectors includes: aSelector asSymbol ])
+		ifTrue: [ ^ (AgentRunOutcome of: (class selector: aSelector asSymbol)) asAgentResult ].
 	(class includesSelector: aSelector asSymbol)
 		ifFalse: [ ^ AgentResult error: 'unknown example: ', class name, '>>', aSelector ].
 	example := (class >> aSelector asSymbol) gtExample.
@@ -172,16 +201,18 @@ AgentApi >> runExample: aSelector in: aClassName [
 ]
 
 { #category : 'changing and running' }
-AgentApi >> runExamplesIn: aClassOrPackageName [
-	"Run every gtExample of a class or of a package's classes: the argument is a class name, or a package name when no class has that name. Answers the counts first, then only the examples that are red or erroring, sorted by name. An error answer unless all are green."
-	| name classes |
-	name := aClassOrPackageName asString trimBoth.
-	classes := (self privateBehaviorNamed: name)
-		ifNotNil: [ :class | { class } ]
-		ifNil: [ (PackageOrganizer default packageNamed: name ifAbsent: [ nil ])
-			ifNil: [ ^ AgentResult error: 'unknown class or package: ', name ]
-			ifNotNil: [ :package | package definedClasses asArray ] ].
-	^ (AgentRunReport of: (classes flatCollect: [ :each | each gtExamples ]) titled: name) asAgentResult
+AgentApi >> runExamplesIn: aString [
+	"Run every gtExample and every SUnit test of what aString names: a class, a package (when no class has that name), a package pattern with a star ('VitifyCode-Pms-*'), or several of these separated by spaces. Answers the counts first, then only the ones that are red or erroring, sorted by name. An error answer when any is red, and when a name is unknown, in which case nothing runs."
+	| title classes |
+	title := aString asString trimBoth.
+	classes := OrderedCollection new.
+	title substrings do: [ :each |
+		| found |
+		found := self privateClassesNamed: each.
+		found isString ifTrue: [ ^ AgentResult error: found ].
+		found do: [ :class | (classes includes: class) ifFalse: [ classes add: class ] ] ].
+	classes isEmpty ifTrue: [ ^ AgentResult error: 'unknown class or package: ', title ].
+	^ (AgentRunReport of: (classes flatCollect: [ :each | self privateRunnablesOf: each ]) titled: title) asAgentResult
 ]
 
 { #category : 'looking up' }
