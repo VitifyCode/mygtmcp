@@ -12,9 +12,9 @@ BaselineOfMyGtMcp < BaselineOf: (no comment)
 ## Claude-MCP (12 classes, 1 extended)
 
 ClaudeGtLMcpServer < GtLMcpServer: The MCP server behind `ClaudeMcpServer`.
-  inst: clearErrors handleToolsCall: listenOnAllInterfaces listenOnLoopbackOnly listensOnLoopbackOnly start
+  inst: clearErrors handleToolsCall: listenOnAllInterfaces listenOnLoopbackOnly listensOnLoopbackOnly start toolCallErrorResultFor: toolCallErrorTextFor: ... (+1)
 ClaudeGtLMcpServerTest < TestCase: (no comment)
-  inst: assertRespondsWithin2Seconds:status: callTool:arguments: setUp tearDown testFailingToolAnswersAnIsErrorResult testGetAnswers405AndCloses testHeadAnswers405AndCloses ... (+3)
+  inst: assertRespondsWithin2Seconds:status: callTool:arguments: setUp tearDown testATextResultGivesItsTextWhicheverWayGtAsksForIt testFailingToolAnswersAnIsErrorResult ... (+5)
 ClaudeMcpEvaluateToolTest < TestCase: The `evaluate` tool over HTTP, as an MCP client sees it: the script's answer as plain text, errors flagged with `isError`, a stuck script stopped at the...
   inst: evaluate: evaluate:maxLength: post:params: setUp tearDown testAScriptCanAnswerAnAgentResult testErrorIsFlagged testHaltAndWarningAreAnswered testMaxLengthStillCuts ... (+5)
 ClaudeMcpHomeSection < GtHomeMultiCardSection: (no comment)
@@ -31,7 +31,7 @@ ClaudeMcpServerExamples < Object: (no comment)
 ClaudeMcpServerStarted < Announcement: (no comment)
 ClaudeMcpServerStopped < Announcement: (no comment)
 ClaudeMcpTextResult < GtLWrappedObjectModel: The result of a `ClaudeMcpTextTool`: serializes for an MCP response as a single text content item holding the result string.
-  inst: serializeForMCPResponseOutput
+  inst: serializeForMCPResponseOutput serializeForMCPResponseOutputUsing:
 ClaudeMcpTextTool < GtLFunctionTool: A `GtLFunctionTool` whose result reaches the MCP client as plain text: the string its block answers, as is.
   inst: resultObjectFromDomainObject:
 GtHome (extension)
