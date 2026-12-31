@@ -5,16 +5,24 @@ name: CI
 # (short-lived token, scoped to the hub repo). The hub posts a native
 # "gt-hub / full-image" check run with the verdict and test summary,
 # comments on PRs, and auto-merges green ones.
+#
+# An issue that gets the label `agent` is reported there too: the hub's
+# "Agent on an issue" workflow has an agent work on it and, when its change
+# passes verification, open a pull request for a person to review. The hub
+# checks the issue itself (open, labelled, written by the team) before anything runs.
 on:
   pull_request:
     branches: [master]
   push:
     branches: [master]
+  issues:
+    types: [labeled]
 
 permissions: {}
 
 jobs:
   dispatch:
+    if: github.event_name != 'issues'
     runs-on: ubuntu-latest
     steps:
       - name: Mint App token
@@ -43,3 +51,25 @@ jobs:
               -F "client_payload[repo]=${{ github.repository }}" \
               -F "client_payload[sha]=${{ github.sha }}"
           fi
+
+  agent-issue:
+    if: github.event_name == 'issues' && github.event.label.name == 'agent'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mint App token
+        id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: VitifyCode
+          repositories: VitifyCode-CI
+
+      - name: Dispatch to the hub
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          gh api repos/VitifyCode/VitifyCode-CI/dispatches \
+            -f event_type=agent-issue \
+            -F "client_payload[repo]=${{ github.event.repository.name }}" \
+            -F "client_payload[issue]=${{ github.event.issue.number }}"
