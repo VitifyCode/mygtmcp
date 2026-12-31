@@ -108,3 +108,13 @@ ClaudeGtLMcpServerTest >> testToolCallAnswersItsResultAndIsRecordedInTheHistory 
 	self assert: server historySnapshot size equals: 1.
 	self assert: server historySnapshot first toolCall name equals: 'echo'
 ]
+
+{ #category : 'tests' }
+ClaudeGtLMcpServerTest >> testATextResultGivesItsTextWhicheverWayGtAsksForIt [
+	"GT up to v1.1.721 sends #serializeForMCPResponseOutput; a later one asks through the server's result serializer"
+	| result text |
+	result := ClaudeMcpTextResult new model: 'plain text'; yourself.
+	text := { { 'type' -> 'text'. 'text' -> 'plain text' } asDictionary }.
+	self assert: result serializeForMCPResponseOutput equals: text.
+	self assert: (result serializeForMCPResponseOutputUsing: nil) equals: text
+]
