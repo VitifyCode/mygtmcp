@@ -51,9 +51,7 @@ ClaudeGtLMcpServer >> handleToolsCall: aJsonRpc [
 				jsonRpc: aJsonRpc
 				request: nil
 				response: nil).
-			{ 'content' -> { { 'type' -> 'text'.
-						'text' -> ('Error: ', anError class name, ' - ', anError messageText asString) } asDictionary } asArray.
-				'isError' -> true } asDictionary ]
+			self toolCallErrorResultFor: anError ]
 ]
 
 { #category : 'actions' }
@@ -65,4 +63,28 @@ ClaudeGtLMcpServer >> start [
 	server stop.
 	server bindingAddress: NetNameResolver loopBackAddress.
 	server start
+]
+
+{ #category : 'handlers' }
+ClaudeGtLMcpServer >> toolCallErrorResultFor: anError [
+	^ { 'content' -> { { 'type' -> 'text'.
+				'text' -> (self toolCallErrorTextFor: anError) } asDictionary } asArray.
+		'isError' -> true } asDictionary
+]
+
+{ #category : 'handlers' }
+ClaudeGtLMcpServer >> toolCallErrorTextFor: anError [
+	"Callers look for 'Error: ' at its start"
+	^ 'Error: ' , anError class name , ' - ' , anError messageText asString
+]
+
+{ #category : 'handlers' }
+ClaudeGtLMcpServer >> toolCallResultForException: aFrozenException ofTool: aTool toolMessage: aToolMessage jsonRpc: aJsonRpc [
+	"GT after v1.1.721 catches a tool's error before #handleToolsCall: sees it, and sends this for the result. Its own answers the inspector JSON of the exception; ours is the same text on every GT."
+	| output |
+	output := ClaudeMcpTextResult new model: (self toolCallErrorTextFor: aFrozenException); yourself.
+	aToolMessage toolCall updateResult: output.
+	aToolMessage output: output.
+	self recordException: aFrozenException ofToolMessage: aToolMessage jsonRpc: aJsonRpc.
+	^ self toolCallErrorResultFor: aFrozenException
 ]
